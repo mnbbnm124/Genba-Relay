@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genba Relay factory translator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans+JP:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: one phone-width column; header, scrolling main, bottom tab bar. The emergency-stop button is the one loud element. */
+  --bg:#eceee9; --surface:#ffffff; --ink:#15181c; --muted:#59616a; --line:#d2d6ce;
+  --accent:#165e83; --accent-ink:#ffffff;
+  --red:#cf2a1f; --amber:#e3a100; --amber-ink:#875800; --green:#1c8648; --blue:#2867d1;
+  --estop-ring:#f2c200; --tower:#24282d;
+  --font-body:"IBM Plex Sans","IBM Plex Sans Thai","IBM Plex Sans JP",system-ui,sans-serif;
+  --font-display:"IBM Plex Sans Condensed","IBM Plex Sans Thai","IBM Plex Sans JP",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#101214; --surface:#1a1d21; --ink:#e8ebee; --muted:#9aa3ac; --line:#2c3238;
+    --accent:#5aa8d6; --accent-ink:#06202f;
+    --red:#ee4b3f; --amber:#f0b42c; --amber-ink:#f3c14f; --green:#38b36c; --blue:#6a9ef0;
+    --estop-ring:#dcb000; --tower:#08090a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101214; --surface:#1a1d21; --ink:#e8ebee; --muted:#9aa3ac; --line:#2c3238;
+  --accent:#5aa8d6; --accent-ink:#06202f;
+  --red:#ee4b3f; --amber:#f0b42c; --amber-ink:#f3c14f; --green:#38b36c; --blue:#6a9ef0;
+  --estop-ring:#dcb000; --tower:#08090a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--font-body);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{text-wrap:balance}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+#app{height:100%;display:flex;flex-direction:column;max-width:640px;margin:0 auto;background:var(--bg)}
+#hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+#banner:empty{display:none}
+.banner{padding:8px 16px;font-size:13px;background:color-mix(in srgb,var(--amber) 18%,var(--surface));color:var(--amber-ink);border-bottom:1px solid var(--line)}
+#main{flex:1;overflow-y:auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:14px;outline:none}
+#main>*{flex-shrink:0}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line)}
+#tabs[hidden]{display:none}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand svg{width:28px;height:28px;flex:none}
+.brand-name{font:600 21px/1 var(--font-display);letter-spacing:.02em;white-space:nowrap}
+.brand{flex:none}
+@media (max-width:370px){#hdr .who-txt{display:none}#hdr .who{padding:3px}}
+.hdr-right{display:flex;align-items:center;gap:8px;min-width:0}
+.sync{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);white-space:nowrap}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.sync.cloud i{background:var(--green)}
+.sync.connecting i{background:var(--amber)}
+.lang-sel{min-height:36px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:14px}
+.who{display:flex;align-items:center;gap:6px;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 3px;min-height:38px}
+.who-txt{display:flex;flex-direction:column;line-height:1.15;text-align:left;min-width:0}
+.who-txt b{font-weight:500;font-size:14px}
+.who-txt small{font-size:11px;color:var(--muted)}
+.avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:14px;background:#3b4652;flex:none}
+.avatar[data-role="engineer"]{background:#2b6c99}
+.avatar[data-role="newEngineer"]{background:#3a8a70}
+.avatar[data-role="lead"]{background:#41468f}
+.avatar[data-role="manager"]{background:#985913}
+.avatar.lg{width:46px;height:46px;font-size:19px}
+.avatar.sm{width:22px;height:22px;font-size:11px}
+@media (max-width:420px){.sync span{display:none}.who-txt small{display:none}}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:6px 4px 8px;background:none;border:0;color:var(--muted);font-size:12px}
+.tab svg{width:23px;height:23px}
+.tab.on{color:var(--accent);font-weight:500}
+.badge{position:absolute;top:5px;left:calc(50% + 6px);min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center}
+.h2{display:flex;align-items:center;gap:8px;margin:6px 0 0;font:600 18px/1.3 var(--font-display)}
+.count{font:500 13px var(--font-mono);color:var(--muted)}
+.card{display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.card h3{margin:0;font:600 16px/1.3 var(--font-display);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card p{margin:0}
+.empty{margin:0;padding:14px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:14px}
+.empty.ok{color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,var(--line))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:500;text-align:center}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ok{background:var(--green);border-color:var(--green);color:#fff}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.xl{width:100%;min-height:60px;font-size:18px}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.55;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,label:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lbl{display:block;font-size:13px;font-weight:500;color:var(--muted);margin:0}
+textarea,select.field,input.field{width:100%;font-size:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:66px;resize:vertical;line-height:1.5}
+.err{margin:0;color:var(--red);font-size:13px;font-weight:500}
+.hint{font-size:12px;color:var(--muted);flex:1}
+.compose-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tool{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;font-size:13px;color:var(--muted)}
+.tool svg{width:16px;height:16px}
+.tool[aria-pressed="true"]{border-color:var(--red);color:var(--red)}
+.tool-note{font-size:12px;color:var(--muted)}
+.orig{margin:4px 0 0;padding:8px 10px;border-left:3px solid var(--line);border-radius:0;font-size:14px;color:var(--muted);white-space:pre-wrap}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;border:1px solid currentColor;background:color-mix(in srgb,currentColor 9%,transparent)}
+.pill.s-running{color:var(--green)}
+.pill.s-abnormal,.pill.sev-warn{color:var(--amber-ink)}
+.pill.s-stopped,.pill.sev-stop,.pill.esc{color:var(--red)}
+.pill.s-fixing{color:var(--blue)}
+.pill.ex{color:var(--muted)}
+.pill.t-open{color:var(--muted)}
+.pill.t-doing{color:var(--blue)}
+.pill.t-done{color:var(--green)}
+.hello{margin:0;color:var(--muted)}
+.estop{display:flex;align-items:center;gap:16px;width:100%;padding:16px;text-align:left;background:var(--surface);border:2px solid var(--red);border-radius:18px}
+.estop-ring{flex:none;width:88px;height:88px;border-radius:50%;background:var(--estop-ring);display:grid;place-items:center;box-shadow:inset 0 0 0 3px rgba(0,0,0,.16)}
+.estop-cap{width:62px;height:62px;border-radius:50%;background:var(--red);display:grid;place-items:center;color:#fff;font:600 15px var(--font-mono);letter-spacing:.08em;box-shadow:0 5px 0 #861309,inset 0 -6px 0 rgba(0,0,0,.18);transition:transform .08s,box-shadow .08s}
+.estop:active .estop-cap{transform:translateY(4px);box-shadow:0 1px 0 #861309,inset 0 -3px 0 rgba(0,0,0,.18)}
+.estop-text{display:flex;flex-direction:column;gap:2px}
+.estop-text b{font:600 21px/1.2 var(--font-display);color:var(--red)}
+.estop-text small{font-size:13px;color:var(--muted)}
+.estop.compact{padding:10px 12px;gap:12px}
+.estop.compact .estop-ring{width:56px;height:56px}
+.estop.compact .estop-cap{width:40px;height:40px;font-size:11px;box-shadow:0 3px 0 #861309}
+.estop.compact .estop-text b{font-size:17px}
+.scan-btn{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;cursor:pointer}
+.scan-btn svg{width:30px;height:30px;flex:none;color:var(--accent)}
+.scan-btn span{display:flex;flex-direction:column}
+.scan-btn b{font-weight:500}
+.scan-btn small{font-size:12px;color:var(--muted)}
+.file-in{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.tower{flex:none;display:inline-flex;flex-direction:column;gap:3px;padding:4px;border-radius:6px;background:var(--tower)}
+.tower i{display:block;width:13px;height:8px;border-radius:2px;background:rgba(255,255,255,.13)}
+.tower.lg i{width:18px;height:11px}
+.tower[data-s="stopped"] .l-r{background:#ff3b2f;box-shadow:0 0 8px #ff3b2f}
+.tower[data-s="abnormal"] .l-a{background:#ffb800;box-shadow:0 0 8px #ffb800}
+.tower[data-s="running"] .l-g{background:#2fd46e;box-shadow:0 0 6px #2fd46e}
+.tower[data-s="fixing"] .l-b{background:#4c8dff;box-shadow:0 0 8px #4c8dff}
+@media (prefers-reduced-motion:no-preference){.tower[data-s="stopped"] .l-r{animation:blink 1s steps(2,start) infinite}}
+@keyframes blink{50%{opacity:.3}}
+.mlist{display:flex;flex-direction:column;gap:8px}
+.mcard{display:flex;align-items:center;gap:12px;width:100%;padding:12px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.mcard-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.mcard-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mcard-top b{font-size:17px}
+.mcard small{font-size:13px;color:var(--muted)}
+.clamp{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.back{align-self:flex-start;background:none;border:0;padding:4px 0;color:var(--accent);font-weight:500;min-height:36px}
+.mhead{display:flex;align-items:center;gap:12px}
+.mhead h1{margin:0;font-size:30px;line-height:1.05}
+.mhead p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.mhead .pill{margin-left:auto}
+.inc{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.inc-bar{flex:none;width:8px;background:var(--red)}
+.inc.sev-warn .inc-bar{background:var(--amber)}
+.inc.done .inc-bar{background:var(--green)}
+.inc-body{flex:1;min-width:0;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.inc-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.inc-top b{font-size:17px}
+.inc-top .timer{margin-left:auto;font-size:14px;color:var(--muted)}
+.inc p{margin:0}
+.inc-problem{font-weight:500}
+.inc-note{white-space:pre-wrap;overflow-wrap:anywhere}
+.esc-note{color:var(--red);font-weight:500;font-size:14px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;list-style:none;margin:2px 0 0;padding:0}
+.steps li{padding-top:5px;border-top:3px solid var(--line);font-size:11px;color:var(--muted);line-height:1.3}
+.steps li.on{border-top-color:var(--accent);color:var(--ink)}
+.inc-actions{display:flex;gap:8px;flex-wrap:wrap}
+.inc-actions .btn{flex:1}
+.irow{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.irow .timer{margin-left:auto;color:var(--muted);font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--red)}
+.dot.sev-warn{background:var(--amber)}
+.dot.done{background:var(--green)}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.entry{padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:6px}
+.entry.ev{background:transparent;border-style:dashed}
+.entry-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+.entry-meta .muted{font-size:12px}
+.entry-text{margin:0;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.ai-tag{font:600 11px var(--font-mono);color:var(--accent);border:1px solid currentColor;border-radius:4px;padding:0 5px}
+.sum-list{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.meta{font-size:12px;color:var(--muted)}
+.checked{color:var(--green);font-weight:500;font-size:13px}
+.unchecked{color:var(--amber-ink);font-weight:500;font-size:13px}
+.answer{margin:0;white-space:pre-wrap;padding:10px 12px;background:var(--bg);border-radius:10px;font-size:15px}
+.answer:empty{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.chip.mono{font-family:var(--font-mono)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg-btn{min-height:54px;padding:6px 10px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-weight:500;line-height:1.25}
+.seg-btn.stop.on{border-color:var(--red);color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--surface))}
+.seg-btn.warn.on{border-color:var(--amber);color:var(--amber-ink);background:color-mix(in srgb,var(--amber) 14%,var(--surface))}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kpi{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px;background:var(--bg);border-radius:10px}
+.kpi b{font:600 24px/1 var(--font-mono)}
+.kpi small{font-size:11px;color:var(--muted);line-height:1.2}
+.kpi .dot{width:8px;height:8px}
+.kpi .dot.ok{background:var(--green)}
+.kpi .dot.fix{background:var(--blue)}
+.people{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.person{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.person span{display:flex;flex-direction:column}
+.person b{font-weight:600;font-size:17px}
+.person small{font-size:13px;color:var(--muted)}
+.picker{display:flex;flex-direction:column;gap:12px}
+.picker h1{margin:4px 0 0;font:600 26px/1.2 var(--font-display)}
+.picker p{margin:0}
+.tagline{font:500 15px/1.4 var(--font-body);color:var(--accent)}
+.plist{display:flex;flex-direction:column;gap:8px}
+.prow{display:flex;gap:10px;align-items:flex-start;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.prow p{margin:2px 0 0;font-size:14px}
+.prow .small{color:var(--muted)}
+.tasklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.task{padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:6px}
+.task p{margin:0}
+.task-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.qr-card{margin:0;padding:10px;background:#fff;color:#111;border:1px solid var(--line);border-radius:12px;text-align:center;display:flex;flex-direction:column;gap:4px}
+.qr-card svg{display:block;width:100%;height:auto}
+.qr-card b{font-size:16px}
+.qr-card small{font-size:12px;color:#555}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.switch{position:relative;flex:none;width:52px;height:30px;border-radius:15px;border:0;background:var(--line)}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch[aria-checked="true"]{background:var(--green)}
+.switch[aria-checked="true"]::after{transform:translateX(22px)}
+.safety{margin:0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--estop-ring) 22%,var(--surface));font-weight:500;font-size:14px}
+#sheet:empty,#alarm:empty{display:none}
+.sheet-backdrop{position:fixed;inset:0;z-index:30;background:rgba(8,10,12,.55)}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;max-width:640px;max-height:92%;margin:0 auto;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:0 16px 20px;background:var(--surface);border-radius:20px 20px 0 0}
+.sheet h2{margin:2px 0 0;font:600 22px/1.25 var(--font-display)}
+.hazard{flex:none;height:12px;background:repeating-linear-gradient(-45deg,#15181c 0 12px,#f2c200 12px 24px)}
+.sheet .hazard{margin:0 -16px 4px;border-radius:20px 20px 0 0}
+.sent-status{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:var(--bg)}
+.sent-status b{display:block;font-size:16px}
+.sent-status small{color:var(--muted);font-size:13px}
+.big-mark{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:600 20px var(--font-mono);color:#fff;background:var(--amber)}
+.sent-status.st-ack .big-mark,.sent-status.st-fixing .big-mark{background:var(--blue)}
+.sent-status.st-resolved .big-mark{background:var(--green)}
+.sent-status.esc .big-mark{background:var(--red)}
+.alarm{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:#a8140b;color:#fff}
+.alarm .hazard{height:20px}
+.alarm-in{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
+.alarm-kicker{margin:0;font:600 20px/1.2 var(--font-display);letter-spacing:.02em}
+.alarm-machine{margin:0;font-size:60px;line-height:1;font-weight:600}
+.alarm-sub,.alarm-meta{margin:0;opacity:.9;font-size:15px}
+.alarm-problem{margin:4px 0 0;font:600 22px/1.3 var(--font-display)}
+.alarm-note{margin:0;max-width:30em;font-size:17px;white-space:pre-wrap}
+.alarm-ack{width:min(420px,100%);min-height:66px;margin-top:10px;border:0;border-radius:14px;background:#fff;color:#a8140b;font-size:21px;font-weight:600}
+.alarm-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.alarm-row .btn{background:transparent;border-color:rgba(255,255,255,.6);color:#fff}
+@media (prefers-reduced-motion:no-preference){.alarm{animation:alarmPulse 1.2s ease-in-out infinite}}
+@keyframes alarmPulse{50%{background:#d8261a}}
+#toast{position:fixed;left:50%;bottom:86px;z-index:60;transform:translateX(-50%);width:max-content;max-width:min(92vw,520px)}
+.toast{padding:10px 14px;border-radius:10px;background:var(--ink);color:var(--surface);font-size:14px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hdr"></header>
+  <div id="banner"></div>
+  <main id="main" tabindex="-1"></main>
+  <nav id="tabs" aria-label="Main" hidden></nav>
+</div>
+<div id="sheet"></div>
+<div id="alarm"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="qrFile" class="file-in" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+(() => {
+'use strict';
+
+const APP_URL = 'https://claude.ai/artifact/14JnrxWQLGEecZ56GSNNLp';
+const LANGS = ['th', 'ja', 'en'];
+const LOCALE = { th: 'th-TH', ja: 'ja-JP', en: 'en-GB' };
+const LANG_NAME = { th: 'ไทย', ja: '日本語', en: 'English' };
+const LANG_SHORT = { th: 'TH', ja: '日本', en: 'EN' };
+const COLS = ['messages', 'incidents', 'tasks', 'summaries'];
+const PROCESSES = ['setup', 'production', 'inspection', 'maintenance', 'cleaning'];
+const PROBLEMS = ['noise', 'smoke', 'leak', 'alarm', 'quality', 'danger'];
+const STEPS = ['reported', 'ack', 'fixing', 'resolved'];
+const ESC_OPTIONS = [30, 60, 180, 300];
+
+const PEOPLE = [
+  { id: 'somchai', name: 'Somchai', role: 'engineer', lang: 'th' },
+  { id: 'niran', name: 'Niran', role: 'newEngineer', lang: 'th' },
+  { id: 'tanaka', name: 'Tanaka', role: 'lead', lang: 'ja' },
+  { id: 'suda', name: 'Suda', role: 'manager', lang: 'th' }
+];
+
+const MACHINES = [
+  { id: 'cnc-01', name: 'CNC-01', line: 'Line A',
+    type: { th: 'เครื่องกลึง CNC', ja: 'CNC旋盤', en: 'CNC lathe' },
+    manual: 'Model TL-200 CNC lathe (sample manual).\nSafety: press the red EMERGENCY STOP before touching the chuck or opening the door during operation. Wait until the spindle has fully stopped.\nAlarm 1010, spindle overload: the tool is worn or the cut is too heavy. Replace the insert, reduce the feed rate by 20%, then restart.\nAlarm 2041, chuck pressure low: hydraulic chuck pressure must be 1.5 to 2.0 MPa. Check the hydraulic unit oil level and the pressure gauge.\nUnusual noise at cycle start: check the chuck jaw bolts and the tool holder clamping, and check that the workpiece is seated.\nCoolant low: refill to the MAX line with water-soluble coolant C-200 (5% mix).\nDaily check: oil level, coolant level, air pressure 0.5 MPa, clean chips from the tray.' },
+  { id: 'cnc-02', name: 'CNC-02', line: 'Line A',
+    type: { th: 'เครื่องมิลลิ่ง CNC', ja: 'マシニングセンタ', en: 'CNC machining center' },
+    manual: 'Model VM-5 vertical machining center (sample manual).\nSafety: never open the door while the spindle turns. Use EMERGENCY STOP for any danger.\nAlarm 0350, tool length offset error: measure the tool again with the tool setter.\nAlarm 0911, axis overtravel: jog the axis back in manual mode, then press reset.\nChatter marks on the surface: shorten the tool overhang, reduce spindle speed by 10%, check the tool holder.\nSpindle warm-up: run 10 minutes at 1,000 rpm before the first job of the day.' },
+  { id: 'prs-01', name: 'PRESS-01', line: 'Line B',
+    type: { th: 'เครื่องปั๊มขึ้นรูป', ja: 'プレス機', en: 'Stamping press' },
+    manual: 'Model SP-80 80-ton stamping press (sample manual).\nSafety: always use two-hand control. Never put hands inside the die area. If the light curtain is blocked the press stops; never bypass it.\nMisfeed or double blank: stop the press, lock out (LOTO), remove the blank with tools, never by hand.\nAbnormal knocking sound: check the die bolts and lubrication; stop and call the lead engineer.\nLubrication: check the oil level every shift; refill with ISO VG 68 oil.' },
+  { id: 'inj-01', name: 'INJ-01', line: 'Line B',
+    type: { th: 'เครื่องฉีดพลาสติก', ja: '射出成形機', en: 'Injection molding machine' },
+    manual: 'Model IM-150 injection molding machine (sample manual).\nSafety: the barrel and nozzle are above 200°C; wear heat-resistant gloves. Never reach into the mold area when the safety gate is open.\nShort shot (incomplete part): raise injection pressure by 5% or check that the material is dry.\nFlash (extra plastic on edges): lower injection pressure and check the mold clamping force.\nBlack specks: purge the barrel with 3 shots and check the material for contamination.\nOil leak from a hydraulic hose: stop the pump and call maintenance.' },
+  { id: 'cnv-01', name: 'CONV-01', line: 'Line C',
+    type: { th: 'สายพานลำเลียง', ja: 'コンベア', en: 'Belt conveyor' },
+    manual: 'Model BC-12 belt conveyor (sample manual).\nSafety: pull the emergency pull-cord to stop the line. Lock out before clearing a jam.\nBelt slipping or drifting to one side: check belt tension and the tracking roller.\nMotor overheating (above 80°C): stop, check for a jam, let it cool down.\nSqueaking: grease the bearings with EP2 grease.' }
+];
+const MACHINE_IDS = new Set(MACHINES.map(m => m.id));
+
+const T = {
+  th: {
+    tagline: 'สื่อสารข้ามภาษาในโรงงาน แจ้งเครื่องเสียถึงหัวหน้าได้ทันที',
+    tab_home: 'หน้าหลัก', tab_machines: 'เครื่องจักร', tab_alerts: 'แจ้งเตือน', tab_team: 'ทีม',
+    role_engineer: 'วิศวกร', role_newEngineer: 'วิศวกรใหม่', role_lead: 'หัวหน้าวิศวกร', role_manager: 'ผู้จัดการ',
+    whoAreYou: 'คุณคือใคร?', whoSub: 'เลือกคนสำหรับ demo ถ้าเปิดแอปอีกเครื่องแล้วเลือกคนละคน จะเห็นการแจ้งเตือนเด้งแบบ real-time',
+    switchUser: 'เปลี่ยนคน', language: 'ภาษา', hello: 'สวัสดี {name}',
+    sos: 'แจ้งเครื่องมีปัญหา', sosSub: 'ส่งถึงหัวหน้าทันที ไม่ต้องพิมพ์ก็ส่งได้',
+    scanQR: 'สแกน QR เครื่อง', scanHint: 'ถ่ายรูป QR ที่ติดบนเครื่อง',
+    scanning: 'กำลังอ่าน QR…', qrFail: 'อ่าน QR ไม่ได้ ลองถ่ายใกล้ ๆ ให้ชัดอีกครั้ง', qrUnknown: 'QR นี้ไม่ใช่เครื่องในระบบ', qrLibMissing: 'โหลดตัวอ่าน QR ไม่สำเร็จ เลือกเครื่องจากรายการแทน',
+    st_running: 'ทำงานปกติ', st_abnormal: 'ผิดปกติ', st_stopped: 'หยุด', st_fixing: 'กำลังซ่อม',
+    sev_stop: 'เครื่องหยุด / อันตราย', sev_warn: 'ผิดปกติ แต่ยังเดินได้',
+    pb_noise: 'เสียงดังผิดปกติ', pb_smoke: 'ควัน / กลิ่นไหม้', pb_leak: 'น้ำมันหรือน้ำรั่ว', pb_alarm: 'มี alarm บนจอ', pb_quality: 'ชิ้นงานเสีย', pb_danger: 'อันตรายต่อคน',
+    machine: 'เครื่อง', severity: 'ความรุนแรง', whatsWrong: 'อาการ (ไม่บังคับ)', noteLabel: 'รายละเอียด (ไม่บังคับ)', notePh: 'พิมพ์หรือพูด เช่น มีเสียงดังตอนเริ่มรอบ',
+    sendNow: 'ส่งแจ้งเตือนเลย', sending: 'กำลังส่ง…', cancel: 'ยกเลิก', close: 'ปิด', scanShort: 'สแกน QR',
+    pickMachineFirst: 'เลือกเครื่องก่อน แล้วกดส่งอีกครั้ง',
+    sentTitle: 'ส่งแจ้งเตือนแล้ว', waitingLead: 'รอหัวหน้ารับเรื่อง…', ackedBy: '{name} รับเรื่องแล้ว กำลังไป', fixingBy: '{name} กำลังซ่อม', resolvedBy: '{name} แก้เสร็จแล้ว', escalatedTo: 'ไม่มีคนรับเรื่องใน {n} ระบบส่งต่อผู้จัดการแล้ว',
+    safety: 'ถ้าอันตราย: กดปุ่ม Emergency stop แล้วออกห่างจากเครื่อง',
+    addDetails: 'เพิ่มรายละเอียด', addDetailsPh: 'เล่าอาการเพิ่ม AI จะแปลให้หัวหน้า', save: 'บันทึก',
+    is_reported: 'แจ้งแล้ว', is_ack: 'รับเรื่อง', is_fixing: 'กำลังซ่อม', is_resolved: 'แก้แล้ว',
+    ack: 'รับเรื่อง', startFix: 'เริ่มซ่อม', resolve: 'แก้เสร็จแล้ว',
+    escalatedShort: 'ส่งต่อผู้จัดการ', escalatedNote: 'ไม่มีคนรับเรื่องใน {n} ส่งต่อผู้จัดการแล้ว',
+    alarmTitle: 'เครื่องมีปัญหา!', alarmEsc: 'ยังไม่มีใครรับเรื่อง!', mute: 'ปิดเสียง', unmute: 'เปิดเสียง', later: 'เตือนอีกใน 30 วิ',
+    reportedBy: 'แจ้งโดย', ackBy: 'รับเรื่องโดย',
+    justNow: 'เมื่อสักครู่', minAgo: '{n} นาทีที่แล้ว', hrAgo: '{n} ชม.ที่แล้ว', dayAgo: '{n} วันที่แล้ว',
+    checkin: 'เริ่มงานที่เครื่องนี้', pickProcess: 'กำลังทำขั้นตอนไหน?', checkedIn: 'บันทึกแล้ว: เริ่มงานที่ {m}',
+    pr_setup: 'ตั้งเครื่อง', pr_production: 'ผลิต', pr_inspection: 'ตรวจสอบ', pr_maintenance: 'ซ่อมบำรุง', pr_cleaning: 'ทำความสะอาด',
+    startedProcess: 'เริ่ม{p}',
+    logTitle: 'บันทึกงานของเครื่องนี้', logNew: 'บันทึกงาน', composePh: 'เล่าสิ่งที่ทำหรือสิ่งที่เจอ AI จะแปลให้ทุกคน', send: 'ส่ง', typeFirst: 'พิมพ์ข้อความก่อนกดส่ง',
+    translating: 'กำลังแปล…', notTranslated: 'ยังไม่ได้แปล', translate: 'แปล', original: 'ดูต้นฉบับ', hideOriginal: 'ซ่อนต้นฉบับ', listen: 'ฟัง',
+    aiSummary: 'สรุปงานก่อนหน้า', summarize: 'ให้ AI สรุป', updateSummary: 'สรุปใหม่', noSummary: 'ยังไม่มีสรุป ให้ AI สรุปบันทึกของเครื่องนี้เป็นภาษาง่าย ๆ ได้',
+    summaryMeta: 'AI สรุปจาก {n} รายการ · {time}', outdated: 'มีบันทึกใหม่ {n} รายการหลังสรุปนี้',
+    checkedBy: '{name} ตรวจแล้ว', notChecked: 'หัวหน้ายังไม่ได้ตรวจ', markChecked: 'ตรวจแล้ว ถูกต้อง',
+    askManual: 'ถามคู่มือเครื่อง', askPh: 'เช่น alarm 1010 คืออะไร', ask: 'ถาม', manualNote: 'AI ตอบจากคู่มือตัวอย่างของเครื่องนี้เท่านั้น', askFirst: 'พิมพ์คำถามก่อน',
+    thinking: 'กำลังคิด…', aiOff: 'AI ใช้ไม่ได้ในหน้านี้', aiOffWeb: 'สรุปด้วย AI ใช้ได้ในเวอร์ชัน Claude', mtFail: 'แปลไม่สำเร็จ ลองใหม่อีกครั้ง', mtQuota: 'ใช้โควตาแปลฟรีของวันนี้หมดแล้ว ลองใหม่พรุ่งนี้', mtCredit: 'แปลด้วย MyMemory (เครื่องแปลภาษา)', whoSubWeb: 'เวอร์ชันเว็บ: ข้อมูลเก็บในเครื่องนี้เท่านั้น เปิดแอปอีกแท็บแล้วเลือกคนละคน จะเห็นการแจ้งเตือนเด้ง', aiDeclined: 'ยังไม่ได้อนุญาตให้แอปนี้ใช้ AI', aiBusy: 'ใช้ AI ถี่เกินไป รอสักครู่แล้วลองใหม่', aiError: 'AI ขัดข้อง ลองใหม่อีกครั้ง',
+    myWork: 'งานของฉันตอนนี้', myReports: 'ที่ฉันแจ้งไว้', myTasks: 'งานที่ได้รับมอบหมาย', noTasks: 'ยังไม่มีงานที่ได้รับมอบหมาย', noReports: 'ยังไม่ได้แจ้งปัญหา',
+    openAlerts: 'แจ้งเตือนที่ยังไม่ปิด', noAlerts: 'ทุกเครื่องปกติ ไม่มีแจ้งเตือนค้าง', resolvedRecent: 'แก้เสร็จล่าสุด', toCheck: 'สรุป AI ที่รอหัวหน้าตรวจ', nothingToCheck: 'ไม่มีสรุปที่รอตรวจ',
+    overview: 'ภาพรวมโรงงาน', escalatedToYou: 'ส่งต่อถึงคุณ',
+    teamTitle: 'ใครทำอะไรอยู่', nowAt: 'อยู่ที่ {m} · {p}', idle: 'ยังไม่ได้บันทึกการเริ่มงาน', openTasks: 'งานค้าง {n} งาน', openTask1: 'งานค้าง 1 งาน', you: 'คุณ', scanToStart: 'สแกน QR หรือเปิดหน้าเครื่อง แล้วกด “เริ่มงานที่เครื่องนี้”',
+    assignTask: 'มอบหมายงาน', assignTo: 'มอบให้', taskLabel: 'งานและขั้นตอน/เอกสาร', taskPh: 'เช่น เปลี่ยน insert ที่ CNC-01 ตามคู่มือหน้า 12 แล้วบันทึกผล (AI แปลให้ผู้รับ)', assign: 'มอบหมาย', assigned: 'มอบหมายงานแล้ว', noMachine: 'ไม่ระบุเครื่อง',
+    tasks: 'งานทั้งหมด', ts_open: 'ยังไม่เริ่ม', ts_doing: 'กำลังทำ', ts_done: 'เสร็จแล้ว', start: 'เริ่มทำ', done: 'เสร็จแล้ว', from: 'จาก', noTasksAll: 'ยังไม่มีงาน',
+    qrLabels: 'QR สำหรับติดเครื่อง', qrLabelsHint: 'แคปหน้าจอแล้วปริ้นไปติดที่เครื่อง หรือเปิดบนอีกจอเพื่อ demo การสแกน',
+    liveSync: 'ซิงก์ real-time', localMode: 'เครื่องนี้เท่านั้น', connecting: 'กำลังเชื่อมต่อ…', syncSlow: 'ยังเชื่อมต่อข้อมูลไม่ได้ ข้อมูลที่เห็นอาจไม่อัปเดต',
+    settings: 'ตั้งค่าการแจ้งเตือน', sound: 'เสียงเตือนเมื่อมีเครื่องเสีย', escAfter: 'ส่งต่อผู้จัดการ ถ้าไม่มีคนรับเรื่องภายใน', secN: '{n} วินาที', minN: '{n} นาที', min1: '1 นาที', soundHint: 'แตะหน้าจอสักครั้งหลังเปิดแอป เสียงเตือนถึงจะดังได้ (การตั้งค่านี้ใช้กับเครื่องนี้เท่านั้น)',
+    example: 'ตัวอย่าง', back: 'กลับ', reportHere: 'แจ้งปัญหาเครื่องนี้', emptyLog: 'ยังไม่มีบันทึก',
+    speak: 'พูด', stopSpeak: 'หยุดพูด', keyboardMic: 'พูดแทนพิมพ์ได้ด้วยปุ่มไมค์บนคีย์บอร์ด',
+    writeFail: 'บันทึกไม่สำเร็จ ลองอีกครั้ง', readOnly: 'คุณดูได้อย่างเดียว ขอสิทธิ์ Contributor จากเจ้าของแอปเพื่อส่งข้อมูล', demoLocal: 'โหมดทดลอง: ข้อมูลที่ส่งจะเก็บไว้ในเครื่องนี้เท่านั้น การซิงก์ข้ามเครื่องใช้ได้กับบัญชีเจ้าของแอป', quota: 'พื้นที่ข้อมูลเต็ม ลบข้อมูลเก่าก่อน',
+    evReported: 'แจ้งปัญหา', evResolved: '{name} แก้เสร็จแล้ว',
+    machinesTitle: 'เครื่องจักรทั้งหมด', sampleManual: 'คู่มือตัวอย่าง (demo)'
+  },
+  ja: {
+    tagline: '工場の言葉の壁をなくし、設備トラブルをすぐリーダーへ',
+    tab_home: 'ホーム', tab_machines: '設備', tab_alerts: 'アラート', tab_team: 'チーム',
+    role_engineer: 'エンジニア', role_newEngineer: '新人エンジニア', role_lead: 'リーダー', role_manager: 'マネージャー',
+    whoAreYou: 'あなたは誰ですか？', whoSub: 'デモ用の人物を選んでください。別の端末で別の人を選ぶと、通知がリアルタイムで届く様子を確認できます。',
+    switchUser: 'ユーザー切替', language: '言語', hello: '{name}さん、こんにちは',
+    sos: '設備異常を通報', sosSub: 'リーダーへ即時通知。入力なしでも送信できます',
+    scanQR: '設備のQRを読み取る', scanHint: '設備に貼られたQRを撮影',
+    scanning: 'QRを読み取り中…', qrFail: 'QRを読み取れませんでした。近づいて、ピントを合わせてもう一度撮影してください', qrUnknown: 'このQRは登録された設備ではありません', qrLibMissing: 'QR読み取り機能を読み込めませんでした。一覧から設備を選んでください',
+    st_running: '稼働中', st_abnormal: '異常', st_stopped: '停止', st_fixing: '修理中',
+    sev_stop: '停止・危険', sev_warn: '異常あり（稼働中）',
+    pb_noise: '異音', pb_smoke: '煙・焦げ臭い', pb_leak: '油・水漏れ', pb_alarm: '画面にアラーム', pb_quality: '不良品', pb_danger: '人身の危険',
+    machine: '設備', severity: '緊急度', whatsWrong: '症状（任意）', noteLabel: '詳細（任意）', notePh: '入力または音声で（例：起動時に異音）',
+    sendNow: '今すぐ通報', sending: '送信中…', cancel: 'キャンセル', close: '閉じる', scanShort: 'QR読取',
+    pickMachineFirst: '設備を選んでから、もう一度送信してください',
+    sentTitle: '通報しました', waitingLead: 'リーダーの受付待ち…', ackedBy: '{name}が受付しました。向かっています', fixingBy: '{name}が修理中です', resolvedBy: '{name}が解決しました', escalatedTo: '{n}以内に受付がなかったため、マネージャーへ転送しました',
+    safety: '危険な場合：非常停止ボタンを押し、設備から離れてください',
+    addDetails: '詳細を追加', addDetailsPh: '症状を追加で入力（AIがリーダー向けに翻訳）', save: '保存',
+    is_reported: '通報', is_ack: '受付', is_fixing: '修理中', is_resolved: '解決',
+    ack: '受付する', startFix: '修理開始', resolve: '解決済みにする',
+    escalatedShort: 'エスカレーション', escalatedNote: '{n}以内に受付なし。マネージャーへ転送済み',
+    alarmTitle: '設備異常！', alarmEsc: 'まだ誰も受付していません！', mute: '消音', unmute: '音を出す', later: '30秒後に再通知',
+    reportedBy: '通報者', ackBy: '受付',
+    justNow: 'たった今', minAgo: '{n}分前', hrAgo: '{n}時間前', dayAgo: '{n}日前',
+    checkin: 'この設備で作業開始', pickProcess: 'どの工程ですか？', checkedIn: '記録しました：{m}で作業開始',
+    pr_setup: '段取り', pr_production: '生産', pr_inspection: '検査', pr_maintenance: '保全', pr_cleaning: '清掃',
+    startedProcess: '{p}を開始',
+    logTitle: 'この設備の作業ログ', logNew: '作業を記録', composePh: '作業内容や気づいたことを記録（AIが全員の言語に翻訳）', send: '送信', typeFirst: 'メッセージを入力してから送信してください',
+    translating: '翻訳中…', notTranslated: '未翻訳', translate: '翻訳', original: '原文を見る', hideOriginal: '原文を隠す', listen: '聞く',
+    aiSummary: 'これまでの作業まとめ', summarize: 'AIでまとめる', updateSummary: 'まとめ直す', noSummary: 'まとめはまだありません。この設備のログをAIがわかりやすくまとめます',
+    summaryMeta: 'AIが{n}件の記録からまとめました・{time}', outdated: 'このまとめの後に新しい記録が{n}件あります',
+    checkedBy: '{name}が確認済み', notChecked: 'リーダー未確認', markChecked: '内容を確認済みにする',
+    askManual: 'マニュアルに質問', askPh: '例：アラーム1010とは？', ask: '質問', manualNote: 'この設備のサンプルマニュアルの内容だけで回答します', askFirst: '質問を入力してください',
+    thinking: '考え中…', aiOff: 'このページではAIを使えません', aiOffWeb: 'AI要約はClaude版で使えます', mtFail: '翻訳できませんでした。もう一度お試しください', mtQuota: '本日の無料翻訳の上限に達しました。明日またお試しください', mtCredit: '翻訳：MyMemory（機械翻訳）', whoSubWeb: 'Web版：データはこの端末にだけ保存されます。別のタブで別の人を選ぶと、通知が届く様子を確認できます。', aiDeclined: 'このアプリでのAI利用が許可されていません', aiBusy: 'AIの利用が集中しています。少し待ってから再試行してください', aiError: 'AIでエラーが発生しました。もう一度お試しください',
+    myWork: '現在の作業', myReports: '自分の通報', myTasks: '割り当てられたタスク', noTasks: '割り当てられたタスクはありません', noReports: '通報はまだありません',
+    openAlerts: '対応中のアラート', noAlerts: 'すべての設備が正常です', resolvedRecent: '最近解決したもの', toCheck: '確認待ちのAIまとめ', nothingToCheck: '確認待ちのまとめはありません',
+    overview: '工場の状況', escalatedToYou: 'あなたへ転送',
+    teamTitle: '誰が何をしているか', nowAt: '{m}・{p}', idle: '作業開始の記録なし', openTasks: '未完了タスク {n}件', openTask1: '未完了タスク 1件', you: 'あなた', scanToStart: 'QRを読み取るか設備ページを開き、「この設備で作業開始」を押してください',
+    assignTask: 'タスクを割り当てる', assignTo: '担当者', taskLabel: '作業内容と手順・資料', taskPh: '例：CNC-01のインサートをマニュアル12ページの手順で交換し、結果を記録（AIが担当者の言語に翻訳）', assign: '割り当て', assigned: 'タスクを割り当てました', noMachine: '設備指定なし',
+    tasks: 'すべてのタスク', ts_open: '未着手', ts_doing: '作業中', ts_done: '完了', start: '開始', done: '完了', from: '依頼者', noTasksAll: 'タスクはまだありません',
+    qrLabels: '設備に貼るQR', qrLabelsHint: 'スクリーンショットを印刷して設備に貼るか、別の画面に表示して読み取りをデモできます',
+    liveSync: 'リアルタイム同期', localMode: 'この端末のみ', connecting: '接続中…', syncSlow: 'データに接続できていません。表示が最新でない可能性があります',
+    settings: '通知設定', sound: '設備異常時の警報音', escAfter: '未受付の場合にマネージャーへ転送するまでの時間', secN: '{n}秒', minN: '{n}分', min1: '1分', soundHint: '警報音を鳴らすには、アプリを開いた後に一度画面をタップしてください（この設定はこの端末のみ）',
+    example: 'サンプル', back: '戻る', reportHere: 'この設備の異常を通報', emptyLog: '記録はまだありません',
+    speak: '話す', stopSpeak: '停止', keyboardMic: 'キーボードのマイクで音声入力もできます',
+    writeFail: '保存できませんでした。もう一度お試しください', readOnly: '閲覧のみです。送信するにはアプリの所有者にContributor権限を依頼してください', demoLocal: 'お試しモード：送信した内容はこの端末にだけ保存されます。端末間の同期はアプリ所有者のアカウントで利用できます', quota: 'データ容量がいっぱいです。古いデータを削除してください',
+    evReported: '異常を通報', evResolved: '{name}が解決',
+    machinesTitle: 'すべての設備', sampleManual: 'サンプルマニュアル（デモ）'
+  },
+  en: {
+    tagline: 'Talk across languages on the floor. Get machine trouble to the lead instantly.',
+    tab_home: 'Home', tab_machines: 'Machines', tab_alerts: 'Alerts', tab_team: 'Team',
+    role_engineer: 'Engineer', role_newEngineer: 'New engineer', role_lead: 'Lead engineer', role_manager: 'Manager',
+    whoAreYou: 'Who are you?', whoSub: 'Pick a person for the demo. Open the app on another device as someone else to watch alerts arrive live.',
+    switchUser: 'Switch person', language: 'Language', hello: 'Hi {name}',
+    sos: 'Report machine problem', sosSub: 'Goes to the lead instantly. No typing needed.',
+    scanQR: 'Scan machine QR', scanHint: 'Take a photo of the QR on the machine',
+    scanning: 'Reading QR…', qrFail: 'Couldn’t read the QR. Move closer, keep it sharp and try again.', qrUnknown: 'This QR isn’t a machine in the system.', qrLibMissing: 'The QR reader didn’t load. Pick the machine from the list instead.',
+    st_running: 'Running', st_abnormal: 'Abnormal', st_stopped: 'Stopped', st_fixing: 'Fixing',
+    sev_stop: 'Stopped / danger', sev_warn: 'Abnormal, still running',
+    pb_noise: 'Unusual noise', pb_smoke: 'Smoke or burning smell', pb_leak: 'Oil or water leak', pb_alarm: 'Alarm on screen', pb_quality: 'Bad parts', pb_danger: 'Danger to people',
+    machine: 'Machine', severity: 'Severity', whatsWrong: 'What’s wrong (optional)', noteLabel: 'Details (optional)', notePh: 'Type or speak, e.g. loud noise at cycle start',
+    sendNow: 'Send alert now', sending: 'Sending…', cancel: 'Cancel', close: 'Close', scanShort: 'Scan QR',
+    pickMachineFirst: 'Choose the machine, then send again.',
+    sentTitle: 'Alert sent', waitingLead: 'Waiting for the lead to acknowledge…', ackedBy: '{name} acknowledged and is on the way', fixingBy: '{name} is fixing it', resolvedBy: '{name} resolved it', escalatedTo: 'Nobody acknowledged within {n}, so it went to the manager',
+    safety: 'If it’s dangerous: press the emergency stop and step away from the machine.',
+    addDetails: 'Add details', addDetailsPh: 'Describe what happened. AI translates it for the lead.', save: 'Save',
+    is_reported: 'Reported', is_ack: 'Acknowledged', is_fixing: 'Fixing', is_resolved: 'Resolved',
+    ack: 'Acknowledge', startFix: 'Start fixing', resolve: 'Mark resolved',
+    escalatedShort: 'Escalated', escalatedNote: 'Not acknowledged within {n}, sent to the manager',
+    alarmTitle: 'Machine problem!', alarmEsc: 'Nobody has acknowledged!', mute: 'Mute', unmute: 'Unmute', later: 'Remind me in 30 s',
+    reportedBy: 'Reported by', ackBy: 'Acknowledged by',
+    justNow: 'just now', minAgo: '{n} min ago', hrAgo: '{n} h ago', dayAgo: '{n} d ago',
+    checkin: 'Start work here', pickProcess: 'Which step are you doing?', checkedIn: 'Logged: started work on {m}',
+    pr_setup: 'Setup', pr_production: 'Production', pr_inspection: 'Inspection', pr_maintenance: 'Maintenance', pr_cleaning: 'Cleaning',
+    startedProcess: 'Started {p}',
+    logTitle: 'Work log for this machine', logNew: 'Log work', composePh: 'Write what you did or found. AI translates it for everyone.', send: 'Send', typeFirst: 'Type a message before sending.',
+    translating: 'Translating…', notTranslated: 'Not translated', translate: 'Translate', original: 'Show original', hideOriginal: 'Hide original', listen: 'Listen',
+    aiSummary: 'Previous work summary', summarize: 'Summarize with AI', updateSummary: 'Summarize again', noSummary: 'No summary yet. AI can turn this machine’s log into plain language.',
+    summaryMeta: 'AI summary of {n} entries · {time}', outdated: '{n} new entries since this summary',
+    checkedBy: 'Checked by {name}', notChecked: 'Not checked by a lead yet', markChecked: 'Mark as checked',
+    askManual: 'Ask the manual', askPh: 'e.g. What is alarm 1010?', ask: 'Ask', manualNote: 'Answers use only this machine’s sample manual.', askFirst: 'Type a question first.',
+    thinking: 'Thinking…', aiOff: 'AI isn’t available on this page.', aiOffWeb: 'AI summaries work in the Claude version.', mtFail: 'Couldn’t translate. Try again.', mtQuota: 'Today’s free translation limit is used up. Try again tomorrow.', mtCredit: 'Translated by MyMemory (machine translation)', whoSubWeb: 'Web version: data stays on this device. Open a second tab as someone else to watch alerts arrive.', aiDeclined: 'AI wasn’t allowed for this app.', aiBusy: 'Too many AI requests. Wait a moment and try again.', aiError: 'AI had a problem. Try again.',
+    myWork: 'My current work', myReports: 'My reports', myTasks: 'My tasks', noTasks: 'No tasks assigned to you', noReports: 'You haven’t reported anything',
+    openAlerts: 'Open alerts', noAlerts: 'All machines are running normally', resolvedRecent: 'Recently resolved', toCheck: 'AI summaries waiting for a lead', nothingToCheck: 'Nothing waiting to be checked',
+    overview: 'Factory overview', escalatedToYou: 'Escalated to you',
+    teamTitle: 'Who’s doing what', nowAt: 'At {m} · {p}', idle: 'No work logged yet', openTasks: '{n} open tasks', openTask1: '1 open task', you: 'you', scanToStart: 'Scan a QR or open a machine, then tap “Start work here”.',
+    assignTask: 'Assign a task', assignTo: 'Assign to', taskLabel: 'Task and steps or document', taskPh: 'e.g. Replace the insert on CNC-01 following manual p.12, then log the result. AI translates it for the assignee.', assign: 'Assign', assigned: 'Task assigned', noMachine: 'No specific machine',
+    tasks: 'All tasks', ts_open: 'To do', ts_doing: 'Doing', ts_done: 'Done', start: 'Start', done: 'Done', from: 'From', noTasksAll: 'No tasks yet',
+    qrLabels: 'QR labels for machines', qrLabelsHint: 'Screenshot and print them for the machines, or show them on another screen to demo scanning.',
+    liveSync: 'Live sync', localMode: 'This device only', connecting: 'Connecting…', syncSlow: 'Can’t reach the data yet. What you see may be out of date.',
+    settings: 'Alert settings', sound: 'Alarm sound for machine problems', escAfter: 'Escalate to the manager if nobody acknowledges within', secN: '{n} seconds', minN: '{n} minutes', min1: '1 minute', soundHint: 'Tap the screen once after opening the app so the alarm can sound. These settings apply to this device only.',
+    example: 'Example', back: 'Back', reportHere: 'Report a problem here', emptyLog: 'No entries yet',
+    speak: 'Speak', stopSpeak: 'Stop', keyboardMic: 'You can also use your keyboard’s mic to speak.',
+    writeFail: 'Couldn’t save. Try again.', readOnly: 'You can view but not send. Ask the app’s owner for Contributor access.', demoLocal: 'Try-it mode: what you send stays on this phone. Live sync between phones works on the app owner’s account.', quota: 'The data store is full. Delete old data first.',
+    evReported: 'Reported a problem', evResolved: 'Resolved by {name}',
+    machinesTitle: 'All machines', sampleManual: 'Sample manual (demo)'
+  }
+};
+
+const ICON = {
+  logo: '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="16" r="8" fill="none" stroke="var(--accent)" stroke-width="3.2"/><circle cx="20" cy="16" r="8" fill="none" stroke="var(--red)" stroke-width="3.2"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>',
+  machines: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8V4h10v4"/><circle cx="9" cy="14" r="2.2"/><path d="M14 12.5h4M14 15.5h4"/></svg>',
+  alerts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>',
+  team: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.1c3 .3 5.4 2.7 5.4 5.9"/></svg>',
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 20h4v-3"/></svg>',
+  speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'
+};
+
+const $ = sel => document.querySelector(sel);
+const els = {};
+
+const S = {
+  me: null, lang: 'th', tab: 'home', route: null,
+  data: { messages: {}, incidents: {}, tasks: {}, summaries: {} },
+  mode: 'connecting', syncSlow: false, readOnly: false, demoLocal: false, unsubs: [], db: null,
+  ai: null, aiState: 'unknown', mt: false, ttsCap: null, dict: null, dictState: 'idle', dictTarget: null,
+  settings: { sound: true, escSec: 60 },
+  drafts: {}, showOrig: {}, translating: {}, busy: {}, snooze: {},
+  alarmMuted: false, mutedFor: null, lastBeep: 0, renderedAlarm: null, renderedEsc: '',
+  dirtyMain: false, dirtySheet: false, pointerDown: false, scanTarget: 'open', toastTimer: 0,
+  ui: { sos: { open: false }, checkinFor: null, noteErr: {}, ask: {}, assign: { to: 'somchai', machineId: '', err: null }, detErr: null }
+};
+
+// ---------- helpers ----------
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function now() { return Date.now(); }
+function newId() { return now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+function t(k, vars) {
+  let s = (T[S.lang] && T[S.lang][k]) || T.en[k] || k;
+  if (vars) for (const key of Object.keys(vars)) s = s.split('{' + key + '}').join(String(vars[key]));
+  return s;
+}
+function person(id) { return PEOPLE.find(p => p.id === id) || null; }
+function personName(id) { const p = person(id); return p ? p.name : '—'; }
+function me() { return person(S.me); }
+function machine(id) { return MACHINES.find(m => m.id === id) || { id: String(id || ''), name: String(id || '—'), line: '', type: { th: '', ja: '', en: '' }, manual: '' }; }
+function list(col) { return Object.values(S.data[col] || {}); }
+function incidents() { return list('incidents').sort((a, b) => b.createdAt - a.createdAt); }
+function openIncidents() { return incidents().filter(i => i.status !== 'resolved'); }
+function escalated(i) { return i.status === 'reported' && now() - i.createdAt >= S.settings.escSec * 1000; }
+function textFor(d) {
+  const tr = d && d.tr;
+  const v = tr && typeof tr[S.lang] === 'string' ? tr[S.lang].trim() : '';
+  return v || (d && d.text) || '';
+}
+function hasTr(d) { return !!(d && d.tr && typeof d.tr[S.lang] === 'string' && d.tr[S.lang].trim()); }
+function enText(d) { return ((d.tr && typeof d.tr.en === 'string' && d.tr.en) || d.text || '').slice(0, 300); }
+function aiOK() { return !!S.ai && S.aiState === 'ready'; }
+function canSpeak() { return !!S.ttsCap || ('speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'); }
+function pad(n) { return String(n).padStart(2, '0'); }
+function fmtDur(ms) { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? h + ':' + pad(m) + ':' + pad(x) : pad(m) + ':' + pad(x); }
+function ago(ts) {
+  const d = Math.max(0, now() - ts) / 1000;
+  if (d < 50) return t('justNow');
+  if (d < 3600) return t('minAgo', { n: Math.max(1, Math.round(d / 60)) });
+  if (d < 86400) return t('hrAgo', { n: Math.round(d / 3600) });
+  return t('dayAgo', { n: Math.round(d / 86400) });
+}
+function clock(ts) {
+  try {
+    const d = new Date(ts), today = new Date();
+    const time = d.toLocaleTimeString(LOCALE[S.lang], { hour: '2-digit', minute: '2-digit' });
+    if (d.toDateString() === today.toDateString()) return time;
+    return d.toLocaleDateString(LOCALE[S.lang], { month: 'short', day: 'numeric' }) + ' ' + time;
+  } catch (e) { return ''; }
+}
+function fmtSec(s) { return s < 60 ? t('secN', { n: s }) : (s === 60 ? t('min1') : t('minN', { n: Math.round(s / 60) })); }
+function fmtLimit() { return fmtSec(S.settings.escSec); }
+function machineStatus(mid) {
+  const open = openIncidents().filter(i => i.machineId === mid);
+  if (open.some(i => i.severity === 'stop' && i.status !== 'fixing')) return 'stopped';
+  if (open.some(i => i.status === 'fixing')) return 'fixing';
+  if (open.length) return 'abnormal';
+  return 'running';
+}
+function latestCheckin(pid) {
+  return list('messages').filter(m => m.by === pid && m.kind === 'checkin').sort((a, b) => b.createdAt - a.createdAt)[0] || null;
+}
+function timelineFor(mid) {
+  const items = [];
+  for (const m of list('messages')) if (m.machineId === mid) items.push({ ts: m.createdAt, type: 'msg', d: m });
+  for (const i of list('incidents')) if (i.machineId === mid) {
+    items.push({ ts: i.createdAt, type: 'inc', ev: 'reported', d: i });
+    if (i.status === 'resolved' && i.resolvedAt) items.push({ ts: i.resolvedAt, type: 'inc', ev: 'resolved', d: i });
+  }
+  return items.sort((a, b) => b.ts - a.ts);
+}
+function clean(col, id, v) {
+  if (!v || typeof v !== 'object') return null;
+  const o = Object.assign({}, v, { id: id });
+  o.createdAt = Number(o.createdAt) || 0;
+  o.text = typeof o.text === 'string' ? o.text : '';
+  if (o.tr && typeof o.tr !== 'object') o.tr = null;
+  if (col === 'messages') {
+    if (!MACHINE_IDS.has(o.machineId)) return null;
+    if (o.kind !== 'note' && o.kind !== 'checkin') return null;
+    if (o.kind === 'checkin' && PROCESSES.indexOf(o.process) < 0) return null;
+  } else if (col === 'incidents') {
+    if (!MACHINE_IDS.has(o.machineId)) return null;
+    if (STEPS.indexOf(o.status) < 0) o.status = 'reported';
+    if (o.severity !== 'stop' && o.severity !== 'warn') o.severity = 'stop';
+    if (o.problem && PROBLEMS.indexOf(o.problem) < 0) o.problem = null;
+    ['ackAt', 'fixAt', 'resolvedAt'].forEach(k => { o[k] = Number(o[k]) || 0; });
+  } else if (col === 'tasks') {
+    if (['open', 'doing', 'done'].indexOf(o.status) < 0) o.status = 'open';
+    if (o.machineId && !MACHINE_IDS.has(o.machineId)) o.machineId = null;
+  } else if (col === 'summaries') {
+    if (!MACHINE_IDS.has(id)) return null;
+  }
+  return o;
+}
+
+// ---------- data layer ----------
+function localSeed() {
+  const n = now(), H = 3600e3, M = 60e3;
+  return {
+    messages: {
+      'ex-m1': { machineId: 'cnc-01', by: 'somchai', kind: 'checkin', process: 'setup', createdAt: n - 2 * H, example: true },
+      'ex-m2': { machineId: 'cnc-01', by: 'somchai', kind: 'note', text: 'เปลี่ยนดอกสว่านใหม่แล้ว แต่ตอนเริ่มรอบยังมีเสียงดังอยู่ เช็กแรงดันหัวจับได้ 1.4 MPa', srcLang: 'th', createdAt: n - 100 * M, example: true,
+        tr: { th: 'เปลี่ยนดอกสว่านใหม่แล้ว แต่ตอนเริ่มรอบยังมีเสียงดังอยู่ เช็กแรงดันหัวจับได้ 1.4 MPa', ja: 'ドリルを新品に交換しましたが、サイクル開始時にまだ異音があります。チャック圧を確認したところ1.4 MPaでした。', en: 'Replaced the drill with a new one, but there is still a loud noise at cycle start. Checked the chuck pressure: 1.4 MPa.' } },
+      'ex-m3': { machineId: 'cnc-01', by: 'tanaka', kind: 'note', text: 'チャック圧が規定（1.5〜2.0 MPa）より低いです。油圧ユニットの油量を確認してください。', srcLang: 'ja', createdAt: n - 80 * M, example: true,
+        tr: { th: 'แรงดันหัวจับต่ำกว่าค่ามาตรฐาน (1.5–2.0 MPa) กรุณาตรวจระดับน้ำมันของชุดไฮดรอลิก', ja: 'チャック圧が規定（1.5〜2.0 MPa）より低いです。油圧ユニットの油量を確認してください。', en: 'The chuck pressure is below spec (1.5–2.0 MPa). Please check the oil level in the hydraulic unit.' } },
+      'ex-m4': { machineId: 'prs-01', by: 'niran', kind: 'checkin', process: 'production', createdAt: n - 40 * M, example: true }
+    },
+    incidents: {
+      'ex-i1': { machineId: 'cnv-01', by: 'niran', severity: 'warn', problem: 'noise', text: 'สายพานมีเสียงเอี๊ยดตอนวิ่ง', srcLang: 'th', status: 'resolved', createdAt: n - 5 * H, ackBy: 'tanaka', ackAt: n - 5 * H + 2 * M, fixBy: 'tanaka', fixAt: n - 5 * H + 6 * M, resolvedBy: 'tanaka', resolvedAt: n - 5 * H + 25 * M, example: true,
+        tr: { th: 'สายพานมีเสียงเอี๊ยดตอนวิ่ง', ja: 'ベルトが動いているときにキーキー音がします。', en: 'The belt squeaks while it runs.' } }
+    },
+    tasks: {
+      'ex-t1': { to: 'niran', by: 'suda', machineId: 'cnc-01', text: 'ตรวจระดับน้ำมันชุดไฮดรอลิกของ CNC-01 แล้วบันทึกค่าแรงดันหัวจับหลังเติม', srcLang: 'th', status: 'open', createdAt: n - 60 * M, example: true,
+        tr: { th: 'ตรวจระดับน้ำมันชุดไฮดรอลิกของ CNC-01 แล้วบันทึกค่าแรงดันหัวจับหลังเติม', ja: 'CNC-01の油圧ユニットの油量を確認し、補充後のチャック圧を記録してください。', en: 'Check the hydraulic unit oil level on CNC-01 and log the chuck pressure after refilling.' } }
+    },
+    summaries: {}
+  };
+}
+function loadLocal() {
+  const saved = lsGet('tsunagu.localdata', null);
+  const base = saved && typeof saved === 'object' ? saved : localSeed();
+  for (const col of COLS) {
+    S.data[col] = {};
+    const src = base[col] && typeof base[col] === 'object' ? base[col] : {};
+    for (const id of Object.keys(src)) { const c = clean(col, id, src[id]); if (c) S.data[col][id] = c; }
+  }
+}
+function saveLocal() {
+  if (S.mode !== 'local') return;
+  const out = {};
+  for (const col of COLS) {
+    out[col] = {};
+    for (const id of Object.keys(S.data[col])) { const v = Object.assign({}, S.data[col][id]); delete v.id; out[col][id] = v; }
+  }
+  lsSet('tsunagu.localdata', out);
+}
+function startLocal() {
+  if (S.mode === 'local') return;
+  S.mode = 'local'; S.db = null; S.syncSlow = false;
+  loadLocal(); saveLocal(); render();
+}
+// Someone who may not write shared data (a viewer from outside the owner's organization)
+// gets a try-it mode: their own copy on this device, same as a signed-out visitor.
+function isDenied(e) {
+  const c = e && e.code;
+  return c === 'invalid_argument' || c === 'permission_denied' || c === 'forbidden';
+}
+function toLocalDemo() {
+  if (S.demoLocal) return;
+  S.demoLocal = true; S.readOnly = false;
+  (S.unsubs || []).forEach(f => { try { if (typeof f === 'function') f(); } catch (e) {} });
+  S.unsubs = [];
+  startLocal();
+}
+function startCloud(db) {
+  if (S.demoLocal) return;
+  S.db = db; S.mode = 'connecting'; render();
+  const queries = {
+    messages: db.collection('messages').orderBy('createdAt', 'desc').limit(300),
+    incidents: db.collection('incidents').orderBy('createdAt', 'desc').limit(150),
+    tasks: db.collection('tasks').orderBy('createdAt', 'desc').limit(150),
+    summaries: db.collection('summaries').limit(100)
+  };
+  const confirmed = new Set();
+  const timer = setTimeout(() => { if (S.mode === 'connecting') { S.syncSlow = true; requestRender(); } }, 10000);
+  Object.keys(queries).forEach(col => {
+    try {
+      const un = queries[col].onSnapshot(snap => {
+        if (S.mode === 'local') return;
+        const map = {};
+        snap.docs.forEach(d => { const c = clean(col, d.id, d.data()); if (c) map[d.id] = c; });
+        S.data[col] = map;
+        if (!snap.metadata || !snap.metadata.fromCache) {
+          confirmed.add(col);
+          if (confirmed.size === COLS.length) { S.mode = 'cloud'; S.syncSlow = false; clearTimeout(timer); }
+        }
+        requestRender();
+      }, () => { if (S.mode === 'local') return; S.syncSlow = true; clearTimeout(timer); requestRender(); });
+      S.unsubs.push(un);
+    } catch (e) { S.syncSlow = true; }
+  });
+}
+async function withRetry(fn) {
+  try { return await fn(); } catch (e) {
+    if (e && e.code === 'unavailable') { await sleep(400 + Math.random() * 600); return fn(); }
+    throw e;
+  }
+}
+async function put(col, id, obj) {
+  if (S.mode === 'local' || !S.db) { S.data[col][id] = clean(col, id, obj) || Object.assign({}, obj, { id: id }); saveLocal(); requestRender(); return; }
+  try { await withRetry(() => S.db.doc(col + '/' + id).set(obj)); }
+  catch (e) { if (isDenied(e)) { toLocalDemo(); return put(col, id, obj); } throw e; }
+}
+async function patch(col, id, obj) {
+  if (S.mode === 'local' || !S.db) {
+    const cur = S.data[col][id]; if (!cur) return;
+    const next = Object.assign({}, cur, obj);
+    if (obj.tr && cur.tr) next.tr = Object.assign({}, cur.tr, obj.tr);
+    S.data[col][id] = clean(col, id, next) || next; saveLocal(); requestRender(); return;
+  }
+  try { await withRetry(() => S.db.doc(col + '/' + id).update(obj)); }
+  catch (e) { if (isDenied(e)) { toLocalDemo(); return patch(col, id, obj); } throw e; }
+}
+function writeErr(e) {
+  const c = e && e.code;
+  if (isDenied(e)) { toLocalDemo(); return t('demoLocal'); }
+  if (c === 'quota_exceeded') return t('quota');
+  return t('writeFail');
+}
+
+// ---------- AI ----------
+function aiFail(e) {
+  const c = e && e.code;
+  if (c === 'cancelled') return;
+  if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].indexOf(c) >= 0) {
+    S.aiState = c === 'not_granted' ? 'declined' : 'off';
+    toast(t(c === 'not_granted' ? 'aiDeclined' : 'aiOff'));
+    return;
+  }
+  toast(t(c === 'rate_limited' ? 'aiBusy' : 'aiError'));
+}
+function roleEn(pid) { const p = person(pid); return p ? T.en['role_' + p.role] : 'staff member'; }
+function trPrompt(text, ctx) {
+  const m = ctx.machineId ? machine(ctx.machineId) : null;
+  const p = person(ctx.by);
+  return 'You are the translator inside Genba Relay, a messaging app for a factory floor where Thai and Japanese staff work together.\n' +
+    'Translate the message below into Thai, Japanese and English.\n' +
+    'Rules:\n' +
+    '- Keep machine names, part numbers, alarm codes, numbers and units exactly as written.\n' +
+    '- Keep the meaning exact. Do not add or remove information.\n' +
+    '- Use plain words a new worker can understand, but keep standard technical terms.\n' +
+    '- Japanese: polite です/ます style. Thai: natural and polite, without ครับ or ค่ะ.\n' +
+    '- For the language the message is already written in, return the message as written.\n' +
+    (m ? 'Machine: ' + m.name + ' (' + m.type.en + ').\n' : '') +
+    (p ? 'Writer: ' + p.name + ', ' + roleEn(p.id) + '.\n' : '') +
+    '\nMessage:\n"""\n' + String(text).slice(0, 2000) + '\n"""\n\n' +
+    'Reply with only JSON: {"th": "...", "ja": "...", "en": "..."}';
+}
+// Web version (outside Claude): free machine translation from MyMemory.
+// Its API takes up to 500 bytes a request, so longer text goes in pieces.
+const MT_MAX = 450;
+function mtBytes(s) { return new TextEncoder().encode(s).length; }
+function mtChunks(text) {
+  const out = []; let cur = '';
+  const parts = String(text).match(/[^.!?。！？\n]+[.!?。！？\n]*/g) || [String(text)];
+  parts.forEach(p0 => {
+    let p = p0.trim();
+    while (p && mtBytes(p) > MT_MAX) {
+      let cut = p.length;
+      while (cut > 1 && mtBytes(p.slice(0, cut)) > MT_MAX) cut = Math.floor(cut * 0.8);
+      const sp = p.lastIndexOf(' ', cut);
+      if (sp > cut * 0.5) cut = sp;
+      out.push(p.slice(0, cut).trim()); p = p.slice(cut).trim();
+    }
+    if (!p) return;
+    const joined = cur ? cur + ' ' + p : p;
+    if (mtBytes(joined) > MT_MAX) { if (cur) out.push(cur); cur = p; } else cur = joined;
+  });
+  if (cur) out.push(cur);
+  return out.filter(s => s.trim());
+}
+function mtDecode(s) { const ta = document.createElement('textarea'); ta.innerHTML = s; return ta.value; }
+async function mtOne(q, from, to) {
+  const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(q) + '&langpair=' + from + '|' + to;
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    const j = await r.json();
+    const out = j && j.responseData && typeof j.responseData.translatedText === 'string' ? j.responseData.translatedText : '';
+    const status = Number(j && j.responseStatus);
+    if (!out || status !== 200 || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID LANGUAGE PAIR/i.test(out)) {
+      const err = new Error('mt'); err.code = (status === 429 || /MYMEMORY WARNING/i.test(out)) ? 'mt_quota' : 'mt_fail'; throw err;
+    }
+    return mtDecode(out);
+  } finally { clearTimeout(timer); }
+}
+async function mtTranslateDoc(col, id, text) {
+  const d = findDoc(col, id);
+  const src = d && LANGS.indexOf(d.srcLang) >= 0 ? d.srcLang : S.lang;
+  S.translating[id] = true; requestRender();
+  try {
+    const clean = String(text).slice(0, 2000).trim();
+    const chunks = mtChunks(clean);
+    const tr = {}; tr[src] = clean;
+    for (const l of LANGS) {
+      if (l === src) continue;
+      const outs = [];
+      for (const c of chunks) outs.push(await mtOne(c, src, l));
+      tr[l] = outs.join(l === 'ja' ? '' : ' ').trim().slice(0, 2400);
+    }
+    await patch(col, id, { tr: tr });
+  } catch (e) { toast(t(e && e.code === 'mt_quota' ? 'mtQuota' : 'mtFail')); }
+  finally { delete S.translating[id]; requestRender(); }
+}
+async function translateDoc(col, id, text, ctx) {
+  if (!text) return;
+  if (!aiOK()) { if (S.mt) return mtTranslateDoc(col, id, text); return; }
+  S.translating[id] = true; requestRender();
+  try {
+    const out = await S.ai.json(trPrompt(text, ctx), { modelTier: 'quick' });
+    const tr = {};
+    LANGS.forEach(l => { if (out && typeof out[l] === 'string' && out[l].trim()) tr[l] = out[l].trim().slice(0, 2400); });
+    if (Object.keys(tr).length) await patch(col, id, { tr: tr });
+    else toast(t('aiError'));
+  } catch (e) { if (e && e.code && /^(invalid_argument|quota_exceeded|revoked)$/.test(e.code)) toast(writeErr(e)); else aiFail(e); }
+  finally { delete S.translating[id]; requestRender(); }
+}
+function logLines(mid) {
+  return timelineFor(mid).slice(0, 40).reverse().map(it => {
+    let when = '';
+    try { when = new Date(it.ts).toLocaleString('en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { when = ''; }
+    const who = personName(it.d.by) + ' (' + roleEn(it.d.by) + ')';
+    if (it.type === 'msg' && it.d.kind === 'checkin') return '[' + when + '] ' + who + ': started ' + T.en['pr_' + it.d.process];
+    if (it.type === 'msg') return '[' + when + '] ' + who + ', work note: "' + enText(it.d) + '"';
+    if (it.ev === 'reported') return '[' + when + '] ' + who + ' reported a problem: ' + T.en['sev_' + it.d.severity] + (it.d.problem ? ', ' + T.en['pb_' + it.d.problem] : '') + (it.d.text ? ', "' + enText(it.d) + '"' : '') + '. Current status: ' + T.en['is_' + it.d.status] + '.';
+    return '[' + when + '] ' + personName(it.d.resolvedBy) + ' marked the problem resolved.';
+  }).join('\n');
+}
+function sumPrompt(mid) {
+  const m = machine(mid);
+  return 'You write the hand-over summary for machine ' + m.name + ' (' + m.type.en + ', ' + m.line + ') in a factory where Thai and Japanese staff work together.\n' +
+    'Summarize the work log below for the next person who works on this machine.\n' +
+    '- 3 to 5 short bullet points, most important first: current state, open problems or safety risks, what was done, what to do next.\n' +
+    '- Use simple words. If you use a technical term, explain it in a few words.\n' +
+    '- Use only facts from the log. Do not invent causes, numbers or names.\n' +
+    'Write the same bullets in Thai, Japanese (polite です/ます style) and English.\n\n' +
+    'Work log, oldest first:\n' + (logLines(mid) || '(empty)') + '\n\n' +
+    'Reply with only JSON in this shape: {"th": ["..."], "ja": ["..."], "en": ["..."]}';
+}
+async function summarize(mid) {
+  if (!aiOK() || S.busy['sum-' + mid]) return;
+  S.busy['sum-' + mid] = true; render(true);
+  try {
+    const out = await S.ai.json(sumPrompt(mid), { modelTier: 'quick', cache: false });
+    const tr = {};
+    LANGS.forEach(l => {
+      const v = out && out[l];
+      if (Array.isArray(v)) { const items = v.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 400)).slice(0, 6); if (items.length) tr[l] = items; }
+    });
+    if (!Object.keys(tr).length) { toast(t('aiError')); return; }
+    await put('summaries', mid, { machineId: mid, tr: tr, by: S.me, createdAt: now(), basedOn: timelineFor(mid).length, checkedBy: null, checkedAt: 0 });
+  } catch (e) { if (e && /^(invalid_argument|quota_exceeded)$/.test(e.code || '')) toast(writeErr(e)); else aiFail(e); }
+  finally { delete S.busy['sum-' + mid]; render(true); }
+}
+function askPrompt(mid, q) {
+  const m = machine(mid);
+  const langName = { th: 'Thai', ja: 'Japanese (polite です/ます style)', en: 'English' }[S.lang];
+  return 'A ' + roleEn(S.me).toLowerCase() + ' working on machine ' + m.name + ' (' + m.type.en + ') asks a question.\n' +
+    'Answer using ONLY the manual excerpt below. If the manual does not cover the question, say that it is not in the manual and that they should ask their lead engineer. Never guess.\n' +
+    'If the question involves any danger, start with the safety step from the manual.\n' +
+    'Answer in ' + langName + ', in at most 4 short sentences or bullet points, as plain text without markdown.\n\n' +
+    'Manual excerpt (' + m.name + ' sample manual):\n"""\n' + m.manual + '\n"""\n\nQuestion: ' + String(q).slice(0, 500);
+}
+async function askManual(mid) {
+  const key = 'ask-' + mid;
+  const q = (S.drafts[key] || '').trim();
+  const st = S.ui.ask[mid] || (S.ui.ask[mid] = { a: '', err: null, busy: false });
+  if (!q) { st.err = t('askFirst'); render(true); return; }
+  if (!aiOK() || st.busy) return;
+  st.busy = true; st.err = null; st.a = ''; render(true);
+  const out = document.getElementById('ans-' + mid);
+  if (out) out.textContent = t('thinking');
+  try {
+    const res = await S.ai(askPrompt(mid, q), { modelTier: 'quick', onText: u => { st.a = u.text; const el = document.getElementById('ans-' + mid); if (el) el.textContent = u.text; } });
+    st.a = res.text;
+  } catch (e) { st.a = e && e.text ? e.text : ''; aiFail(e); }
+  finally { st.busy = false; render(true); }
+}
+
+// ---------- speech ----------
+function speak(text) {
+  text = String(text || '').slice(0, 1900);
+  if (!text) return;
+  if (S.ttsCap) {
+    S.ttsCap.speak(text).catch(e => { if (e && e.code === 'not_granted') { S.ttsCap = null; speakFallback(text); render(); } });
+    return;
+  }
+  speakFallback(text);
+}
+function speakFallback(text) {
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = { th: 'th-TH', ja: 'ja-JP', en: 'en-US' }[S.lang];
+    const v = (speechSynthesis.getVoices() || []).find(x => x.lang && x.lang.toLowerCase().indexOf(S.lang) === 0);
+    if (v) u.voice = v;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch (e) { /* speech not available */ }
+}
+// Web version: the browser's own speech recognition, with the same shape as Claude's dictation.
+function webDictation() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  let rec = null, finalCb = null, stateCb = null;
+  const setState = s => { if (stateCb) stateCb({ state: s }); };
+  return {
+    onFinal(cb) { finalCb = cb; },
+    onState(cb) { stateCb = cb; },
+    start() {
+      return new Promise((resolve, reject) => {
+        try {
+          rec = new SR();
+          rec.lang = { th: 'th-TH', ja: 'ja-JP', en: 'en-US' }[S.lang] || 'en-US';
+          rec.interimResults = false; rec.continuous = false;
+          rec.onresult = ev => {
+            let txt = '';
+            for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) txt += ev.results[i][0].transcript;
+            if (txt && finalCb) finalCb({ text: txt });
+          };
+          rec.onend = () => setState('idle');
+          rec.onerror = () => setState('idle');
+          rec.start(); setState('listening'); resolve();
+        } catch (e) { setState('idle'); reject(e); }
+      });
+    },
+    stop() { try { if (rec) rec.stop(); } catch (e) { /* already stopped */ } setState('idle'); return Promise.resolve(); }
+  };
+}
+function setupDictation(d) {
+  S.dict = d;
+  try {
+    d.onFinal(({ text }) => appendDraft(S.dictTarget, text));
+    d.onState(({ state }) => { S.dictState = state; updateMicButtons(); });
+  } catch (e) { S.dict = null; }
+  render();
+}
+function appendDraft(key, text) {
+  if (!key || !text) return;
+  S.drafts[key] = ((S.drafts[key] || '') + ' ' + text).trim();
+  const el = document.getElementById(key);
+  if (el) el.value = S.drafts[key];
+}
+function toggleMic(key) {
+  const d = S.dict; if (!d) return;
+  if (S.dictState === 'listening') { d.stop().catch(() => {}); return; }
+  S.dictTarget = key;
+  d.start().catch(e => { if (e && e.code === 'not_granted') { S.dict = null; render(true); } });
+}
+function updateMicButtons() {
+  document.querySelectorAll('[data-act="mic"]').forEach(b => {
+    const on = S.dictState === 'listening' && S.dictTarget === b.dataset.id;
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const lab = b.querySelector('span'); if (lab) lab.textContent = on ? t('stopSpeak') : t('speak');
+  });
+}
+
+// ---------- alarm sound ----------
+let actx = null;
+function unlockAudio() {
+  try {
+    if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+  } catch (e) { actx = null; }
+}
+function beep() {
+  if (!actx || actx.state !== 'running') return;
+  try {
+    const t0 = actx.currentTime;
+    [[0, 880], [0.26, 660]].forEach(([dt, f]) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + dt);
+      g.gain.exponentialRampToValueAtTime(0.22, t0 + dt + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.22);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t0 + dt); o.stop(t0 + dt + 0.24);
+    });
+  } catch (e) { /* audio refused */ }
+}
+function currentAlarm() {
+  const p = me(); if (!p) return null;
+  let pool = [];
+  if (p.role === 'lead') pool = openIncidents().filter(i => i.status === 'reported' && i.by !== p.id);
+  else if (p.role === 'manager') pool = openIncidents().filter(i => escalated(i) && i.by !== p.id);
+  pool = pool.filter(i => !(S.snooze[i.id] > now()));
+  pool.sort((a, b) => (a.severity === 'stop' ? 0 : 1) - (b.severity === 'stop' ? 0 : 1) || a.createdAt - b.createdAt);
+  return pool[0] || null;
+}
+
+// ---------- QR ----------
+function qrText(id) { return APP_URL ? APP_URL + '#' + id : 'tsunagu:' + id; }
+const qrCache = {};
+function qrSvg(id) {
+  if (qrCache[id]) return qrCache[id];
+  if (typeof window.qrcode !== 'function') return '<p class="small">QR</p>';
+  try {
+    const q = window.qrcode(0, 'M'); q.addData(qrText(id)); q.make();
+    qrCache[id] = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    return qrCache[id];
+  } catch (e) { return '<p class="small">QR</p>'; }
+}
+function machineFromQR(s) {
+  s = String(s || '').trim();
+  let id = s;
+  const h = s.lastIndexOf('#');
+  if (h >= 0) id = s.slice(h + 1);
+  else if (/^tsunagu:/i.test(s)) id = s.slice(8);
+  id = id.trim().toLowerCase();
+  return MACHINE_IDS.has(id) ? id : null;
+}
+async function decodeQR(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+    const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+    for (const max of [1200, 800, 1700]) {
+      const sc = Math.min(1, max / Math.max(W, H));
+      const w = Math.max(1, Math.round(W * sc)), h = Math.max(1, Math.round(H * sc));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h);
+      const r = window.jsQR(data.data, w, h, { inversionAttempts: 'attemptBoth' });
+      if (r && r.data) return r.data;
+    }
+    return null;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function handleScan(file) {
+  if (!file) return;
+  if (typeof window.jsQR !== 'function') { toast(t('qrLibMissing')); return; }
+  toast(t('scanning'));
+  let data = null;
+  try { data = await decodeQR(file); } catch (e) { data = null; }
+  els.qrFile.value = '';
+  if (!data) { toast(t('qrFail')); return; }
+  const mid = machineFromQR(data);
+  if (!mid) { toast(t('qrUnknown')); return; }
+  if (S.scanTarget === 'sos' && S.ui.sos.open && !S.ui.sos.sentId) {
+    S.ui.sos.machineId = mid; S.ui.sos.error = null; render(true); toast(machine(mid).name); return;
+  }
+  openMachine(mid); toast(machine(mid).name);
+}
+
+// ---------- actions ----------
+function openMachine(id) {
+  if (!MACHINE_IDS.has(id)) return;
+  S.route = id; S.ui.checkinFor = null;
+  try { if (location.hash !== '#' + id) location.hash = id; } catch (e) { /* hash not available */ }
+  render(true);
+  els.main.scrollTop = 0;
+}
+function closeMachine() {
+  S.route = null;
+  try { if (location.hash) location.hash = ''; } catch (e) { /* hash not available */ }
+  render(true);
+}
+function openSOS(mid) {
+  S.ui.sos = { open: true, machineId: mid && MACHINE_IDS.has(mid) ? mid : (S.route || null), severity: 'stop', problem: null, sentId: null, error: null, sending: false };
+  render(true);
+}
+async function sendSOS() {
+  const u = S.ui.sos;
+  if (u.sending) return;
+  if (!u.machineId) { u.error = t('pickMachineFirst'); render(true); return; }
+  const p = me(); const id = newId();
+  const text = (S.drafts.sosNote || '').trim().slice(0, 2000);
+  const doc = { machineId: u.machineId, by: p.id, severity: u.severity, problem: u.problem || null, text: text, srcLang: p.lang, tr: null, status: 'reported', createdAt: now() };
+  u.sending = true; u.error = null; render(true);
+  try { await put('incidents', id, doc); }
+  catch (e) { u.sending = false; u.error = writeErr(e); render(true); return; }
+  u.sending = false; u.sentId = id; S.drafts.sosNote = '';
+  render(true);
+  if (text) translateDoc('incidents', id, text, { machineId: u.machineId, by: p.id });
+}
+async function addDetails(id) {
+  const key = 'det-' + id;
+  const text = (S.drafts[key] || '').trim().slice(0, 2000);
+  if (!text) { S.ui.detErr = t('typeFirst'); render(true); return; }
+  const i = S.data.incidents[id]; if (!i) return;
+  try { await patch('incidents', id, { text: text, srcLang: me().lang }); }
+  catch (e) { S.ui.detErr = writeErr(e); render(true); return; }
+  S.drafts[key] = ''; S.ui.detErr = null; render(true);
+  translateDoc('incidents', id, text, { machineId: i.machineId, by: S.me });
+}
+async function incidentAction(id, action) {
+  const i = S.data.incidents[id]; if (!i) return;
+  const p = me(); let obj;
+  if (action === 'ack') obj = { status: 'ack', ackBy: p.id, ackAt: now() };
+  else if (action === 'fix') obj = Object.assign({ status: 'fixing', fixBy: p.id, fixAt: now() }, i.ackBy ? {} : { ackBy: p.id, ackAt: now() });
+  else obj = Object.assign({ status: 'resolved', resolvedBy: p.id, resolvedAt: now() }, i.ackBy ? {} : { ackBy: p.id, ackAt: now() });
+  try { await patch('incidents', id, obj); } catch (e) { toast(writeErr(e)); }
+  render(true);
+}
+async function postNote(mid) {
+  const key = 'note-' + mid;
+  const text = (S.drafts[key] || '').trim().slice(0, 2000);
+  if (!text) { S.ui.noteErr[mid] = t('typeFirst'); render(true); return; }
+  const p = me(); const id = newId();
+  try { await put('messages', id, { machineId: mid, by: p.id, kind: 'note', text: text, srcLang: p.lang, tr: null, createdAt: now() }); }
+  catch (e) { S.ui.noteErr[mid] = writeErr(e); render(true); return; }
+  S.drafts[key] = ''; S.ui.noteErr[mid] = null; render(true);
+  translateDoc('messages', id, text, { machineId: mid, by: p.id });
+}
+async function checkin(mid, proc) {
+  if (PROCESSES.indexOf(proc) < 0) return;
+  try { await put('messages', newId(), { machineId: mid, by: S.me, kind: 'checkin', process: proc, createdAt: now() }); }
+  catch (e) { toast(writeErr(e)); return; }
+  S.ui.checkinFor = null; toast(t('checkedIn', { m: machine(mid).name })); render(true);
+}
+async function assignTask() {
+  const a = S.ui.assign;
+  const text = (S.drafts.asText || '').trim().slice(0, 2000);
+  if (!text) { a.err = t('typeFirst'); render(true); return; }
+  const p = me(); const id = newId();
+  const mid = MACHINE_IDS.has(a.machineId) ? a.machineId : null;
+  try { await put('tasks', id, { to: a.to, by: p.id, machineId: mid, text: text, srcLang: p.lang, tr: null, status: 'open', createdAt: now() }); }
+  catch (e) { a.err = writeErr(e); render(true); return; }
+  S.drafts.asText = ''; a.err = null; toast(t('assigned')); render(true);
+  translateDoc('tasks', id, text, { machineId: mid, by: p.id });
+}
+async function setTask(id, status) {
+  try { await patch('tasks', id, status === 'doing' ? { status: 'doing', startedAt: now() } : { status: 'done', doneAt: now() }); }
+  catch (e) { toast(writeErr(e)); }
+  render(true);
+}
+async function checkSummary(mid) {
+  try { await patch('summaries', mid, { checkedBy: S.me, checkedAt: now() }); } catch (e) { toast(writeErr(e)); }
+  render(true);
+}
+function findDoc(col, id) { return (S.data[col] && S.data[col][id]) || null; }
+
+const ACTIONS = {
+  pick(id) {
+    const p = person(id); if (!p) return;
+    S.me = id; S.lang = p.lang; S.tab = 'home';
+    lsSet('tsunagu.me', id); lsSet('tsunagu.lang', S.lang);
+    unlockAudio(); render(true);
+  },
+  'switch-user'() { S.me = null; lsSet('tsunagu.me', null); S.ui.sos = { open: false }; render(true); },
+  tab(id) { S.tab = id; if (S.route) { S.route = null; try { if (location.hash) location.hash = ''; } catch (e) { /* ignore */ } } render(true); els.main.scrollTop = 0; },
+  'open-machine'(id) { openMachine(id); },
+  back() { closeMachine(); },
+  'sos-open'(id) { openSOS(id); },
+  'sos-close'() { S.ui.sos = { open: false }; render(true); },
+  'sos-machine'(id) { S.ui.sos.machineId = id; S.ui.sos.error = null; render(true); },
+  'sos-sev'(id) { S.ui.sos.severity = id === 'warn' ? 'warn' : 'stop'; render(true); },
+  'sos-problem'(id) { const u = S.ui.sos; u.problem = u.problem === id ? null : id; if (id === 'danger') u.severity = 'stop'; render(true); },
+  'sos-send'() { sendSOS(); },
+  'sos-details'(id) { addDetails(id); },
+  'inc-ack'(id) { incidentAction(id, 'ack'); },
+  'inc-fix'(id) { incidentAction(id, 'fix'); },
+  'inc-resolve'(id) { incidentAction(id, 'resolve'); },
+  'alarm-mute'() { S.alarmMuted = !S.alarmMuted; render(true); },
+  'alarm-later'(id) { S.snooze[id] = now() + 30000; render(true); },
+  'checkin-open'(id) { S.ui.checkinFor = S.ui.checkinFor === id ? null : id; render(true); },
+  checkin(proc, el) { checkin(el.dataset.m, proc); },
+  'post-note'(id) { postNote(id); },
+  translate(id, el) { const d = findDoc(el.dataset.col, id); if (d && d.text) translateDoc(el.dataset.col, id, d.text, { machineId: d.machineId, by: d.by }); },
+  orig(id) { S.showOrig[id] = !S.showOrig[id]; render(true); },
+  listen(id, el) { const d = findDoc(el.dataset.col, id); if (d) speak(textFor(d)); },
+  'listen-summary'(id) { const s = S.data.summaries[id]; if (s && s.tr) { const items = s.tr[S.lang] || s.tr.en || []; speak(items.join('\n')); } },
+  summarize(id) { summarize(id); },
+  'check-summary'(id) { checkSummary(id); },
+  ask(id) { askManual(id); },
+  mic(id) { toggleMic(id); },
+  assign() { assignTask(); },
+  'task-start'(id) { setTask(id, 'doing'); },
+  'task-done'(id) { setTask(id, 'done'); },
+  'sound-toggle'() { S.settings.sound = !S.settings.sound; lsSet('tsunagu.settings', S.settings); unlockAudio(); render(true); }
+};
+
+// ---------- views ----------
+function tower(st, lg) { return '<span class="tower' + (lg ? ' lg' : '') + '" data-s="' + st + '" aria-hidden="true"><i class="l-r"></i><i class="l-a"></i><i class="l-g"></i><i class="l-b"></i></span>'; }
+function exPill(d) { return d && d.example ? '<span class="pill ex">' + t('example') + '</span>' : ''; }
+function micBtn(key) {
+  if (!S.dict) return '';
+  const on = S.dictState === 'listening' && S.dictTarget === key;
+  return '<button type="button" class="tool" data-act="mic" data-id="' + esc(key) + '" aria-pressed="' + on + '">' + ICON.mic + '<span>' + (on ? t('stopSpeak') : t('speak')) + '</span></button>';
+}
+function micHint() { return S.dict ? '' : '<span class="hint">' + t('keyboardMic') + '</span>'; }
+function trTools(d, col) {
+  if (!d.text) return '';
+  const parts = [];
+  if (S.translating[d.id]) parts.push('<span class="tool-note">' + t('translating') + '</span>');
+  else if (!hasTr(d)) {
+    parts.push('<span class="tool-note">' + t('notTranslated') + '</span>');
+    if (aiOK() || S.mt) parts.push('<button type="button" class="tool" data-act="translate" data-col="' + col + '" data-id="' + esc(d.id) + '">' + t('translate') + '</button>');
+  } else if (textFor(d) !== d.text) {
+    parts.push('<button type="button" class="tool" data-act="orig" data-id="' + esc(d.id) + '" aria-expanded="' + !!S.showOrig[d.id] + '">' + (S.showOrig[d.id] ? t('hideOriginal') : t('original')) + '</button>');
+  }
+  if (canSpeak()) parts.push('<button type="button" class="tool" data-act="listen" data-col="' + col + '" data-id="' + esc(d.id) + '">' + ICON.speaker + t('listen') + '</button>');
+  const orig = S.showOrig[d.id] && hasTr(d) ? '<p class="orig">' + esc(d.text) + '</p>' : '';
+  return '<div class="tools">' + parts.join('') + '</div>' + orig;
+}
+function stepsHtml(i) {
+  const idx = STEPS.indexOf(i.status);
+  return '<ol class="steps">' + STEPS.map((s, k) => '<li class="' + (k <= idx ? 'on' : '') + '">' + t('is_' + s) + '</li>').join('') + '</ol>';
+}
+function incidentCard(i) {
+  const m = machine(i.machineId), p = me();
+  const isEsc = escalated(i);
+  const manage = p && (p.role === 'lead' || p.role === 'manager') && i.status !== 'resolved';
+  let actions = '';
+  if (manage) {
+    if (i.status === 'reported') actions = '<button type="button" class="btn danger" data-act="inc-ack" data-id="' + esc(i.id) + '">' + t('ack') + '</button>';
+    else if (i.status === 'ack') actions = '<button type="button" class="btn primary" data-act="inc-fix" data-id="' + esc(i.id) + '">' + t('startFix') + '</button>';
+    else if (i.status === 'fixing') actions = '<button type="button" class="btn ok" data-act="inc-resolve" data-id="' + esc(i.id) + '">' + t('resolve') + '</button>';
+  }
+  const who = [t('reportedBy') + ' ' + esc(personName(i.by)) + ' · ' + esc(clock(i.createdAt))];
+  if (i.ackBy) who.push(t('ackBy') + ' ' + esc(personName(i.ackBy)));
+  return '<article class="inc sev-' + i.severity + (i.status === 'resolved' ? ' done' : '') + '">' +
+    '<div class="inc-bar" aria-hidden="true"></div><div class="inc-body">' +
+    '<div class="inc-top"><button type="button" class="back" style="padding:0;min-height:0" data-act="open-machine" data-id="' + esc(i.machineId) + '"><b class="mono">' + esc(m.name) + '</b></button>' +
+    '<span class="pill sev-' + i.severity + '">' + t('sev_' + i.severity) + '</span>' +
+    (isEsc ? '<span class="pill esc">' + t('escalatedShort') + '</span>' : '') + exPill(i) +
+    '<span class="timer mono" data-since="' + i.createdAt + '" data-until="' + (i.status === 'resolved' ? i.resolvedAt : '') + '">' + fmtDur((i.status === 'resolved' ? i.resolvedAt : now()) - i.createdAt) + '</span></div>' +
+    (i.problem ? '<p class="inc-problem">' + t('pb_' + i.problem) + '</p>' : '') +
+    (i.text ? '<p class="inc-note">' + esc(textFor(i)) + '</p>' + trTools(i, 'incidents') : '') +
+    '<p class="meta">' + who.join(' · ') + '</p>' + stepsHtml(i) +
+    (isEsc ? '<p class="esc-note">' + t('escalatedNote', { n: fmtLimit() }) + '</p>' : '') +
+    (actions ? '<div class="inc-actions">' + actions + '</div>' : '') +
+    '</div></article>';
+}
+function incidentRow(i) {
+  const m = machine(i.machineId);
+  return '<button type="button" class="irow" data-act="open-machine" data-id="' + esc(i.machineId) + '"><span class="dot sev-' + i.severity + (i.status === 'resolved' ? ' done' : '') + '"></span><b class="mono">' + esc(m.name) + '</b><span>' + t('is_' + i.status) + '</span>' +
+    '<span class="timer mono" data-since="' + i.createdAt + '" data-until="' + (i.status === 'resolved' ? i.resolvedAt : '') + '">' + fmtDur((i.status === 'resolved' ? i.resolvedAt : now()) - i.createdAt) + '</span></button>';
+}
+function estop(compact) {
+  return '<button type="button" class="estop' + (compact ? ' compact' : '') + '" data-act="sos-open"><span class="estop-ring" aria-hidden="true"><span class="estop-cap">SOS</span></span>' +
+    '<span class="estop-text"><b>' + t('sos') + '</b><small>' + t('sosSub') + '</small></span></button>';
+}
+function scanBtn(target) {
+  return '<label class="scan-btn" for="qrFile" data-scan="' + target + '" tabindex="0">' + ICON.qr + '<span><b>' + t('scanQR') + '</b><small>' + t('scanHint') + '</small></span></label>';
+}
+function taskItem(x) {
+  const mine = x.to === S.me;
+  const m = x.machineId ? machine(x.machineId) : null;
+  let btn = '';
+  if (mine && x.status === 'open') btn = '<button type="button" class="btn" data-act="task-start" data-id="' + esc(x.id) + '">' + t('start') + '</button>';
+  if (mine && x.status === 'doing') btn = '<button type="button" class="btn ok" data-act="task-done" data-id="' + esc(x.id) + '">' + t('done') + '</button>';
+  return '<li class="task"><div class="task-top"><span class="avatar sm" data-role="' + esc((person(x.to) || {}).role || '') + '">' + esc(personName(x.to).charAt(0)) + '</span><b>' + esc(personName(x.to)) + '</b>' +
+    '<span class="pill t-' + x.status + '">' + t('ts_' + x.status) + '</span>' + (m ? '<button type="button" class="tool mono" data-act="open-machine" data-id="' + esc(m.id) + '">' + esc(m.name) + '</button>' : '') + exPill(x) + '</div>' +
+    '<p class="entry-text">' + esc(textFor(x)) + '</p>' + trTools(x, 'tasks') +
+    '<p class="meta">' + t('from') + ' ' + esc(personName(x.by)) + ' · ' + esc(ago(x.createdAt)) + '</p>' + (btn ? '<div>' + btn + '</div>' : '') + '</li>';
+}
+function pickerView() {
+  return '<section class="picker"><p class="tagline">' + t('tagline') + '</p><h1>' + t('whoAreYou') + '</h1><p class="muted">' + t(S.mt ? 'whoSubWeb' : 'whoSub') + '</p>' + (S.mt ? '<p class="small muted">' + t('mtCredit') + '</p>' : '') +
+    '<div class="people">' + PEOPLE.map(p => '<button type="button" class="person" data-act="pick" data-id="' + p.id + '"><span class="avatar lg" data-role="' + p.role + '">' + esc(p.name.charAt(0)) + '</span>' +
+      '<span><b>' + esc(p.name) + '</b><small>' + t('role_' + p.role) + ' · ' + LANG_NAME[p.lang] + '</small></span></button>').join('') + '</div></section>';
+}
+function homeView() {
+  const p = me();
+  let h = '<p class="hello">' + t('hello', { name: esc(p.name) }) + ' · ' + t('role_' + p.role) + '</p>';
+  if (p.role === 'engineer' || p.role === 'newEngineer') {
+    h += estop(false) + scanBtn('open');
+    const ci = latestCheckin(p.id);
+    h += '<section class="card"><h3>' + t('myWork') + '</h3>' + (ci
+      ? '<button type="button" class="irow" data-act="open-machine" data-id="' + esc(ci.machineId) + '"><b class="mono">' + esc(machine(ci.machineId).name) + '</b><span>' + t('pr_' + ci.process) + '</span><span class="timer">' + esc(ago(ci.createdAt)) + '</span></button>'
+      : '<p class="muted small">' + t('scanToStart') + '</p>') + '</section>';
+    const mine = incidents().filter(i => i.by === p.id).slice(0, 4);
+    h += '<section class="card"><h3>' + t('myReports') + '</h3>' + (mine.length ? mine.map(incidentRow).join('') : '<p class="muted small">' + t('noReports') + '</p>') + '</section>';
+    const tasks = list('tasks').filter(x => x.to === p.id && x.status !== 'done').sort((a, b) => b.createdAt - a.createdAt);
+    h += '<h2 class="h2">' + t('myTasks') + '</h2>' + (tasks.length ? '<ul class="tasklist">' + tasks.map(taskItem).join('') + '</ul>' : '<p class="empty">' + t('noTasks') + '</p>');
+  } else if (p.role === 'lead') {
+    const open = openIncidents();
+    h += '<h2 class="h2">' + t('openAlerts') + ' <span class="count">' + open.length + '</span></h2>' + (open.length ? open.slice(0, 5).map(incidentCard).join('') : '<p class="empty ok">' + t('noAlerts') + '</p>');
+    const toCheck = list('summaries').filter(s => !s.checkedBy);
+    h += '<section class="card"><h3>' + t('toCheck') + '</h3>' + (toCheck.length ? toCheck.map(s => '<button type="button" class="irow" data-act="open-machine" data-id="' + esc(s.id) + '"><b class="mono">' + esc(machine(s.id).name) + '</b><span class="unchecked">' + t('notChecked') + '</span><span class="timer">' + esc(ago(s.createdAt)) + '</span></button>').join('') : '<p class="muted small">' + t('nothingToCheck') + '</p>') + '</section>';
+    h += estop(true) + scanBtn('open');
+  } else {
+    const counts = { running: 0, abnormal: 0, stopped: 0, fixing: 0 };
+    MACHINES.forEach(m => { counts[machineStatus(m.id)]++; });
+    h += '<section class="card"><h3>' + t('overview') + '</h3><div class="kpis">' +
+      '<div class="kpi"><span class="dot ok"></span><b>' + counts.running + '</b><small>' + t('st_running') + '</small></div>' +
+      '<div class="kpi"><span class="dot sev-warn"></span><b>' + counts.abnormal + '</b><small>' + t('st_abnormal') + '</small></div>' +
+      '<div class="kpi"><span class="dot"></span><b>' + counts.stopped + '</b><small>' + t('st_stopped') + '</small></div>' +
+      '<div class="kpi"><span class="dot fix"></span><b>' + counts.fixing + '</b><small>' + t('st_fixing') + '</small></div></div></section>';
+    const esc8 = openIncidents().filter(escalated);
+    if (esc8.length) h += '<h2 class="h2">' + t('escalatedToYou') + ' <span class="count">' + esc8.length + '</span></h2>' + esc8.map(incidentCard).join('');
+    const other = openIncidents().filter(i => !escalated(i));
+    h += '<h2 class="h2">' + t('openAlerts') + ' <span class="count">' + other.length + '</span></h2>' + (other.length ? other.map(incidentCard).join('') : (esc8.length ? '' : '<p class="empty ok">' + t('noAlerts') + '</p>'));
+    h += '<h2 class="h2">' + t('teamTitle') + '</h2><div class="plist">' + PEOPLE.map(personRow).join('') + '</div>';
+    h += estop(true);
+  }
+  return h;
+}
+function machineCard(m) {
+  const st = machineStatus(m.id);
+  const last = timelineFor(m.id)[0];
+  let lastTxt = '';
+  if (last) {
+    if (last.type === 'msg' && last.d.kind === 'checkin') lastTxt = t('startedProcess', { p: t('pr_' + last.d.process) });
+    else if (last.type === 'msg') lastTxt = textFor(last.d);
+    else lastTxt = last.ev === 'reported' ? t('evReported') + (last.d.problem ? ': ' + t('pb_' + last.d.problem) : '') : t('evResolved', { name: personName(last.d.resolvedBy) });
+  }
+  return '<button type="button" class="mcard" data-act="open-machine" data-id="' + m.id + '">' + tower(st) +
+    '<span class="mcard-main"><span class="mcard-top"><b class="mono">' + esc(m.name) + '</b><span class="pill s-' + st + '">' + t('st_' + st) + '</span></span>' +
+    '<small>' + esc(m.type[S.lang]) + ' · ' + esc(m.line) + '</small>' +
+    (last ? '<small class="clamp">' + esc(personName(last.type === 'inc' && last.ev === 'resolved' ? last.d.resolvedBy : last.d.by)) + ': ' + esc(lastTxt) + ' · ' + esc(ago(last.ts)) + '</small>' : '') +
+    '</span></button>';
+}
+function machinesView() {
+  return '<h2 class="h2">' + t('machinesTitle') + '</h2><div class="mlist">' + MACHINES.map(machineCard).join('') + '</div>' + scanBtn('open') +
+    '<h2 class="h2">' + t('qrLabels') + '</h2><p class="muted small" style="margin:0">' + t('qrLabelsHint') + '</p>' +
+    '<div class="qr-grid">' + MACHINES.map(m => '<figure class="qr-card">' + qrSvg(m.id) + '<figcaption><b class="mono">' + esc(m.name) + '</b><br><small>' + esc(m.type[S.lang]) + '</small></figcaption></figure>').join('') + '</div>';
+}
+function entryItem(it) {
+  const d = it.d;
+  if (it.type === 'inc') {
+    const label = it.ev === 'reported'
+      ? '<b>' + t('evReported') + '</b> · ' + t('sev_' + d.severity) + (d.problem ? ' · ' + t('pb_' + d.problem) : '')
+      : '<b>' + t('evResolved', { name: esc(personName(d.resolvedBy)) }) + '</b> · ' + fmtDur(d.resolvedAt - d.createdAt);
+    const who = it.ev === 'reported' ? d.by : d.resolvedBy;
+    return '<li class="entry ev"><div class="entry-meta"><span class="dot sev-' + d.severity + (it.ev === 'resolved' ? ' done' : '') + '"></span><span class="avatar sm" data-role="' + esc((person(who) || {}).role || '') + '">' + esc(personName(who).charAt(0)) + '</span>' +
+      '<span>' + label + '</span><span class="muted">· ' + esc(clock(it.ts)) + '</span>' + exPill(d) + '</div></li>';
+  }
+  const p = person(d.by);
+  const meta = '<div class="entry-meta"><span class="avatar sm" data-role="' + esc(p ? p.role : '') + '">' + esc(personName(d.by).charAt(0)) + '</span><b>' + esc(personName(d.by)) + '</b>' +
+    '<span class="muted">' + (p ? t('role_' + p.role) + ' · ' : '') + esc(clock(d.createdAt)) + '</span>' + exPill(d) + '</div>';
+  if (d.kind === 'checkin') return '<li class="entry ev">' + meta + '<p class="entry-text" style="font-size:15px">' + t('startedProcess', { p: t('pr_' + d.process) }) + '</p></li>';
+  return '<li class="entry">' + meta + '<p class="entry-text">' + esc(textFor(d)) + '</p>' + trTools(d, 'messages') + '</li>';
+}
+function summaryCard(mid) {
+  const s = S.data.summaries[mid];
+  const busy = !!S.busy['sum-' + mid];
+  let body = '';
+  if (busy) body = '<p class="muted">' + t('thinking') + '</p>';
+  else if (s && s.tr) {
+    const items = Array.isArray(s.tr[S.lang]) ? s.tr[S.lang] : (Array.isArray(s.tr.en) ? s.tr.en : []);
+    const newer = timelineFor(mid).filter(it => it.ts > s.createdAt).length;
+    body = '<ul class="sum-list">' + items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      '<p class="meta">' + t('summaryMeta', { n: Number(s.basedOn) || 0, time: esc(ago(s.createdAt)) }) + '</p>' +
+      (newer ? '<p class="meta" style="color:var(--amber-ink)">' + t('outdated', { n: newer }) + '</p>' : '') +
+      (s.checkedBy ? '<p class="checked">✓ ' + t('checkedBy', { name: esc(personName(s.checkedBy)) }) + '</p>' : '<p class="unchecked">' + t('notChecked') + '</p>');
+  } else body = '<p class="muted small">' + t('noSummary') + '</p>';
+  const btns = [];
+  if (s && s.tr && canSpeak() && !busy) btns.push('<button type="button" class="tool" data-act="listen-summary" data-id="' + mid + '">' + ICON.speaker + t('listen') + '</button>');
+  if (aiOK()) btns.push('<button type="button" class="btn' + (s ? '' : ' primary') + '" data-act="summarize" data-id="' + mid + '"' + (busy ? ' disabled' : '') + '>' + (s ? t('updateSummary') : t('summarize')) + '</button>');
+  if (me().role === 'lead' && s && s.tr && !s.checkedBy && !busy) btns.push('<button type="button" class="btn ok" data-act="check-summary" data-id="' + mid + '">' + t('markChecked') + '</button>');
+  if (!aiOK() && S.aiState !== 'unknown') btns.push('<span class="hint">' + t(S.aiState === 'declined' ? 'aiDeclined' : (S.mt ? 'aiOffWeb' : 'aiOff')) + '</span>');
+  return '<section class="card ai"><h3>' + t('aiSummary') + ' <span class="ai-tag">AI</span></h3>' + body + (btns.length ? '<div class="compose-row">' + btns.join('') + '</div>' : '') + '</section>';
+}
+function manualCard(mid) {
+  const key = 'ask-' + mid;
+  const st = S.ui.ask[mid] || { a: '', err: null, busy: false };
+  if (!aiOK()) return '';
+  return '<section class="card ai"><h3>' + t('askManual') + ' <span class="ai-tag">AI</span></h3><p class="meta">' + t('manualNote') + '</p>' +
+    '<label class="sr-only" for="' + key + '">' + t('askManual') + '</label>' +
+    '<input type="text" class="field" id="' + key + '" data-draft="' + key + '" placeholder="' + esc(t('askPh')) + '" value="' + esc(S.drafts[key] || '') + '" enterkeyhint="send">' +
+    (st.err ? '<p class="err" id="err-' + key + '">' + esc(st.err) + '</p>' : '') +
+    '<div class="compose-row">' + micBtn(key) + '<span class="hint"></span><button type="button" class="btn primary" data-act="ask" data-id="' + mid + '"' + (st.busy ? ' disabled' : '') + '>' + t('ask') + '</button></div>' +
+    '<p class="answer" id="ans-' + mid + '" aria-live="polite">' + esc(st.busy && !st.a ? t('thinking') : st.a) + '</p></section>';
+}
+function machineView(mid) {
+  const m = machine(mid), st = machineStatus(mid);
+  const open = openIncidents().filter(i => i.machineId === mid);
+  const items = timelineFor(mid);
+  const key = 'note-' + mid;
+  let h = '<button type="button" class="back" data-act="back">← ' + t('back') + '</button>' +
+    '<header class="mhead">' + tower(st, true) + '<div><h1 class="mono">' + esc(m.name) + '</h1><p>' + esc(m.type[S.lang]) + ' · ' + esc(m.line) + '</p></div><span class="pill s-' + st + '">' + t('st_' + st) + '</span></header>' +
+    '<div class="row2"><button type="button" class="btn danger" data-act="sos-open" data-id="' + mid + '">' + t('reportHere') + '</button><button type="button" class="btn" data-act="checkin-open" data-id="' + mid + '" aria-expanded="' + (S.ui.checkinFor === mid) + '">' + t('checkin') + '</button></div>';
+  if (S.ui.checkinFor === mid) h += '<section class="card"><h3>' + t('pickProcess') + '</h3><div class="chips">' + PROCESSES.map(pr => '<button type="button" class="chip" data-act="checkin" data-id="' + pr + '" data-m="' + mid + '">' + t('pr_' + pr) + '</button>').join('') + '</div></section>';
+  h += open.map(incidentCard).join('');
+  h += '<section class="card"><h3><label for="' + key + '">' + t('logNew') + '</label></h3>' +
+    '<textarea id="' + key + '" data-draft="' + key + '" rows="2" placeholder="' + esc(t('composePh')) + '">' + esc(S.drafts[key] || '') + '</textarea>' +
+    (S.ui.noteErr[mid] ? '<p class="err" id="err-' + key + '">' + esc(S.ui.noteErr[mid]) + '</p>' : '') +
+    '<div class="compose-row">' + micBtn(key) + micHint() + '<button type="button" class="btn primary" data-act="post-note" data-id="' + mid + '">' + t('send') + '</button></div></section>';
+  h += summaryCard(mid) + manualCard(mid);
+  h += '<h2 class="h2">' + t('logTitle') + ' <span class="count">' + items.length + '</span></h2>' + (items.length ? '<ol class="timeline">' + items.map(entryItem).join('') + '</ol>' : '<p class="empty">' + t('emptyLog') + '</p>');
+  return h;
+}
+function alertsView() {
+  const open = openIncidents();
+  const done = incidents().filter(i => i.status === 'resolved').slice(0, 15);
+  return '<h2 class="h2">' + t('openAlerts') + ' <span class="count">' + open.length + '</span></h2>' + (open.length ? open.map(incidentCard).join('') : '<p class="empty ok">' + t('noAlerts') + '</p>') +
+    estop(true) +
+    '<h2 class="h2">' + t('resolvedRecent') + '</h2>' + (done.length ? done.map(incidentCard).join('') : '<p class="empty">—</p>') +
+    '<section class="card"><h3>' + t('settings') + '</h3>' +
+    '<div class="switch-row"><span id="soundLbl">' + t('sound') + '</span><button type="button" class="switch" role="switch" aria-labelledby="soundLbl" aria-checked="' + S.settings.sound + '" data-act="sound-toggle"></button></div>' +
+    '<label class="lbl" for="escSel">' + t('escAfter') + '</label><select id="escSel" class="field" data-change="esc">' + ESC_OPTIONS.map(s => '<option value="' + s + '"' + (s === S.settings.escSec ? ' selected' : '') + '>' + fmtSec(s) + '</option>').join('') + '</select>' +
+    '<p class="meta">' + t('soundHint') + '</p></section>';
+}
+function personRow(q) {
+  const ci = latestCheckin(q.id);
+  const tasks = list('tasks').filter(x => x.to === q.id && x.status !== 'done').length;
+  return '<div class="prow"><span class="avatar" data-role="' + q.role + '">' + esc(q.name.charAt(0)) + '</span><div><b>' + esc(q.name) + '</b>' + (q.id === S.me ? ' <span class="muted small">(' + t('you') + ')</span>' : '') +
+    '<p class="small">' + t('role_' + q.role) + ' · ' + LANG_NAME[q.lang] + '</p>' +
+    '<p>' + (ci ? t('nowAt', { m: '<button type="button" class="tool mono" data-act="open-machine" data-id="' + esc(ci.machineId) + '">' + esc(machine(ci.machineId).name) + '</button>', p: t('pr_' + ci.process) }) + ' · <span class="muted">' + esc(ago(ci.createdAt)) + '</span>' : '<span class="muted">' + t('idle') + '</span>') + '</p>' +
+    (tasks ? '<p class="small">' + t(tasks === 1 ? 'openTask1' : 'openTasks', { n: tasks }) + '</p>' : '') + '</div></div>';
+}
+function teamView() {
+  const p = me(), a = S.ui.assign;
+  let h = '<h2 class="h2">' + t('teamTitle') + '</h2><div class="plist">' + PEOPLE.map(personRow).join('') + '</div>';
+  if (p.role === 'manager' || p.role === 'lead') {
+    h += '<section class="card"><h3>' + t('assignTask') + '</h3>' +
+      '<label class="lbl" for="asTo">' + t('assignTo') + '</label><select id="asTo" class="field" data-change="as-to">' + PEOPLE.filter(q => q.id !== p.id).map(q => '<option value="' + q.id + '"' + (a.to === q.id ? ' selected' : '') + '>' + esc(q.name) + ' · ' + t('role_' + q.role) + '</option>').join('') + '</select>' +
+      '<label class="lbl" for="asMachine">' + t('machine') + '</label><select id="asMachine" class="field" data-change="as-machine"><option value="">' + t('noMachine') + '</option>' + MACHINES.map(m => '<option value="' + m.id + '"' + (a.machineId === m.id ? ' selected' : '') + '>' + esc(m.name) + ' · ' + esc(m.type[S.lang]) + '</option>').join('') + '</select>' +
+      '<label class="lbl" for="asText">' + t('taskLabel') + '</label><textarea id="asText" data-draft="asText" rows="3" placeholder="' + esc(t('taskPh')) + '">' + esc(S.drafts.asText || '') + '</textarea>' +
+      (a.err ? '<p class="err" id="err-asText">' + esc(a.err) + '</p>' : '') +
+      '<div class="compose-row">' + micBtn('asText') + micHint() + '<button type="button" class="btn primary" data-act="assign">' + t('assign') + '</button></div></section>';
+  }
+  const all = list('tasks').sort((x, y) => (x.status === 'done') - (y.status === 'done') || y.createdAt - x.createdAt).slice(0, 30);
+  h += '<h2 class="h2">' + t('tasks') + '</h2>' + (all.length ? '<ul class="tasklist">' + all.map(taskItem).join('') + '</ul>' : '<p class="empty">' + t('noTasksAll') + '</p>');
+  return h;
+}
+function sosStatusHtml(i) {
+  if (!i) return '<div class="sent-status"><span class="big-mark" aria-hidden="true">…</span><div><b>' + t('sending') + '</b></div></div>';
+  let line, cls = 'st-' + i.status;
+  if (i.status === 'reported') { if (escalated(i)) { line = t('escalatedTo', { n: fmtLimit() }); cls += ' esc'; } else line = t('waitingLead'); }
+  else if (i.status === 'ack') line = t('ackedBy', { name: esc(personName(i.ackBy)) });
+  else if (i.status === 'fixing') line = t('fixingBy', { name: esc(personName(i.fixBy)) });
+  else line = t('resolvedBy', { name: esc(personName(i.resolvedBy)) });
+  return '<div class="sent-status ' + cls + '"><span class="big-mark" aria-hidden="true">' + (i.status === 'reported' ? '!' : '✓') + '</span><div><b>' + line + '</b>' +
+    '<small class="mono" data-since="' + i.createdAt + '" data-until="' + (i.status === 'resolved' ? i.resolvedAt : '') + '">' + fmtDur((i.status === 'resolved' ? i.resolvedAt : now()) - i.createdAt) + '</small></div></div>' + stepsHtml(i);
+}
+function sosSheet() {
+  const u = S.ui.sos;
+  if (!u.open || !me()) return '';
+  let h = '<div class="sheet-backdrop" data-act="sos-close"></div><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sosTitle"><div class="hazard" aria-hidden="true"></div>';
+  if (u.sentId) {
+    const i = S.data.incidents[u.sentId];
+    const m = machine(i ? i.machineId : u.machineId);
+    h += '<h2 id="sosTitle">' + t('sentTitle') + ' · <span class="mono">' + esc(m.name) + '</span></h2>' +
+      '<div id="sosStatus">' + sosStatusHtml(i) + '</div><p class="safety">' + t('safety') + '</p>';
+    if (i && !i.text) {
+      const key = 'det-' + i.id;
+      h += '<label class="lbl" for="' + key + '">' + t('addDetails') + '</label><textarea id="' + key + '" data-draft="' + key + '" rows="2" placeholder="' + esc(t('addDetailsPh')) + '">' + esc(S.drafts[key] || '') + '</textarea>' +
+        (S.ui.detErr ? '<p class="err" id="err-' + key + '">' + esc(S.ui.detErr) + '</p>' : '') +
+        '<div class="compose-row">' + micBtn(key) + micHint() + '<button type="button" class="btn primary" data-act="sos-details" data-id="' + esc(i.id) + '">' + t('save') + '</button></div>';
+    } else if (i) h += '<p class="inc-note">' + esc(textFor(i)) + '</p>' + trTools(i, 'incidents');
+    h += '<button type="button" class="btn wide" data-act="sos-close">' + t('close') + '</button></section>';
+    return h;
+  }
+  h += '<h2 id="sosTitle">' + t('sos') + '</h2>' +
+    '<p class="lbl">' + t('machine') + '</p><div class="chips">' + MACHINES.map(m => '<button type="button" class="chip mono' + (u.machineId === m.id ? ' on' : '') + '" data-act="sos-machine" data-id="' + m.id + '" aria-pressed="' + (u.machineId === m.id) + '">' + esc(m.name) + '</button>').join('') +
+    '<label class="chip" for="qrFile" data-scan="sos" tabindex="0" style="display:inline-flex;align-items:center;gap:6px">' + ICON.qr.replace('<svg ', '<svg width="18" height="18" ') + t('scanShort') + '</label></div>' +
+    '<p class="lbl">' + t('severity') + '</p><div class="seg"><button type="button" class="seg-btn stop' + (u.severity === 'stop' ? ' on' : '') + '" data-act="sos-sev" data-id="stop" aria-pressed="' + (u.severity === 'stop') + '">' + t('sev_stop') + '</button>' +
+    '<button type="button" class="seg-btn warn' + (u.severity === 'warn' ? ' on' : '') + '" data-act="sos-sev" data-id="warn" aria-pressed="' + (u.severity === 'warn') + '">' + t('sev_warn') + '</button></div>' +
+    '<p class="lbl">' + t('whatsWrong') + '</p><div class="chips">' + PROBLEMS.map(pb => '<button type="button" class="chip' + (u.problem === pb ? ' on' : '') + '" data-act="sos-problem" data-id="' + pb + '" aria-pressed="' + (u.problem === pb) + '">' + t('pb_' + pb) + '</button>').join('') + '</div>' +
+    '<label class="lbl" for="sosNote">' + t('noteLabel') + '</label><textarea id="sosNote" data-draft="sosNote" rows="2" placeholder="' + esc(t('notePh')) + '">' + esc(S.drafts.sosNote || '') + '</textarea>' +
+    '<div class="compose-row">' + micBtn('sosNote') + micHint() + '</div>' +
+    (u.error ? '<p class="err" role="alert">' + esc(u.error) + '</p>' : '') +
+    '<button type="button" class="btn danger xl" data-act="sos-send"' + (u.sending ? ' disabled' : '') + '>' + (u.sending ? t('sending') : t('sendNow')) + '</button>' +
+    '<button type="button" class="btn ghost" data-act="sos-close">' + t('cancel') + '</button></section>';
+  return h;
+}
+function alarmHtml(i) {
+  if (!i) return '';
+  const m = machine(i.machineId), p = me();
+  const kicker = p.role === 'manager' ? t('alarmEsc') : t('alarmTitle');
+  return '<div class="alarm" role="alertdialog" aria-modal="true" aria-labelledby="alarmMachine" aria-describedby="alarmProblem"><div class="hazard" aria-hidden="true"></div><div class="alarm-in">' +
+    '<p class="alarm-kicker">' + kicker + '</p><h2 class="alarm-machine mono" id="alarmMachine">' + esc(m.name) + '</h2><p class="alarm-sub">' + esc(m.type[S.lang]) + ' · ' + esc(m.line) + '</p>' +
+    '<p class="alarm-problem" id="alarmProblem">' + t('sev_' + i.severity) + (i.problem ? ' · ' + t('pb_' + i.problem) : '') + '</p>' +
+    (i.text ? '<p class="alarm-note">“' + esc(textFor(i)) + '”</p>' : '') +
+    '<p class="alarm-meta">' + t('reportedBy') + ' ' + esc(personName(i.by)) + ' · <span class="mono" data-since="' + i.createdAt + '">' + fmtDur(now() - i.createdAt) + '</span></p>' +
+    '<button type="button" class="alarm-ack" data-act="inc-ack" data-id="' + esc(i.id) + '">' + t('ack') + '</button>' +
+    '<div class="alarm-row"><button type="button" class="btn" data-act="alarm-mute">' + (S.alarmMuted ? t('unmute') : t('mute')) + '</button><button type="button" class="btn" data-act="alarm-later" data-id="' + esc(i.id) + '">' + t('later') + '</button></div>' +
+    '</div><div class="hazard" aria-hidden="true"></div></div>';
+}
+function headerHtml() {
+  const p = me();
+  const syncCls = S.mode === 'cloud' ? 'cloud' : (S.mode === 'connecting' ? 'connecting' : 'local');
+  const syncTxt = S.mode === 'cloud' ? t('liveSync') : (S.mode === 'connecting' ? t('connecting') : t('localMode'));
+  return '<div class="brand">' + ICON.logo + '<span class="brand-name">Genba Relay</span></div><div class="hdr-right">' +
+    '<span class="sync ' + syncCls + '" title="' + esc(syncTxt) + '"><i></i><span>' + syncTxt + '</span></span>' +
+    '<label class="sr-only" for="langSel">' + t('language') + '</label><select id="langSel" class="lang-sel" data-change="lang">' + LANGS.map(l => '<option value="' + l + '"' + (l === S.lang ? ' selected' : '') + '>' + LANG_SHORT[l] + '</option>').join('') + '</select>' +
+    (p ? '<button type="button" class="who" data-act="switch-user" aria-label="' + esc(t('switchUser')) + '"><span class="avatar" data-role="' + p.role + '">' + esc(p.name.charAt(0)) + '</span><span class="who-txt"><b>' + esc(p.name) + '</b><small>' + t('role_' + p.role) + '</small></span></button>' : '') +
+    '</div>';
+}
+function tabsHtml() {
+  const open = openIncidents().length;
+  return ['home', 'machines', 'alerts', 'team'].map(k => {
+    const on = S.tab === k && !S.route;
+    return '<button type="button" class="tab' + (on ? ' on' : '') + '" data-act="tab" data-id="' + k + '"' + (on ? ' aria-current="page"' : '') + '>' + ICON[k] + '<span>' + t('tab_' + k) + '</span>' + (k === 'alerts' && open ? '<span class="badge">' + open + '</span>' : '') + '</button>';
+  }).join('');
+}
+function mainHtml() {
+  if (!me()) return pickerView();
+  if (S.route && MACHINE_IDS.has(S.route)) return machineView(S.route);
+  if (S.tab === 'machines') return machinesView();
+  if (S.tab === 'alerts') return alertsView();
+  if (S.tab === 'team') return teamView();
+  return homeView();
+}
+function bannerHtml() {
+  if (S.demoLocal) return '<div class="banner">' + t('demoLocal') + '</div>';
+  if (S.readOnly) return '<div class="banner">' + t('readOnly') + '</div>';
+  if (S.syncSlow) return '<div class="banner">' + t('syncSlow') + '</div>';
+  return '';
+}
+
+// ---------- render ----------
+function typingIn(container) {
+  const a = document.activeElement;
+  return !!(a && container && container.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type === 'text')));
+}
+let rafPending = false;
+function requestRender() {
+  if (rafPending) return;
+  rafPending = true;
+  const run = () => { rafPending = false; render(false); };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else setTimeout(run, 16);
+}
+function render(force) {
+  document.documentElement.lang = S.lang;
+  const ae = document.activeElement;
+  const fid = ae && ae.id;
+  let sel = null;
+  if (fid && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) { try { sel = [ae.selectionStart, ae.selectionEnd]; } catch (e) { sel = null; } }
+  els.hdr.innerHTML = headerHtml();
+  els.banner.innerHTML = bannerHtml();
+  const p = me();
+  els.tabs.hidden = !p;
+  els.tabs.innerHTML = p ? tabsHtml() : '';
+  const al = currentAlarm();
+  if (al && S.mutedFor !== al.id) { S.alarmMuted = false; S.mutedFor = al.id; }
+  els.alarm.innerHTML = alarmHtml(al);
+  S.renderedAlarm = al ? al.id + ':' + al.status : null;
+  S.renderedEsc = openIncidents().filter(escalated).map(i => i.id).join(',');
+  if (force || !typingIn(els.main)) {
+    const st = els.main.scrollTop;
+    els.main.innerHTML = mainHtml();
+    els.main.scrollTop = st;
+    S.dirtyMain = false;
+  } else S.dirtyMain = true;
+  if (force || !typingIn(els.sheet)) { els.sheet.innerHTML = sosSheet(); S.dirtySheet = false; }
+  else {
+    S.dirtySheet = true;
+    const box = document.getElementById('sosStatus');
+    if (box && S.ui.sos.sentId) box.innerHTML = sosStatusHtml(S.data.incidents[S.ui.sos.sentId]);
+  }
+  if (fid) {
+    const el = document.getElementById(fid);
+    if (el && el !== document.activeElement && !al) {
+      try { el.focus({ preventScroll: true }); if (sel && typeof el.setSelectionRange === 'function') el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* focus not possible */ }
+    }
+  }
+}
+function tick() {
+  document.querySelectorAll('[data-since]').forEach(el => {
+    const s = Number(el.dataset.since) || 0, u = Number(el.dataset.until) || 0;
+    el.textContent = fmtDur((u || now()) - s);
+  });
+  const al = currentAlarm();
+  const key = al ? al.id + ':' + al.status : null;
+  const escKey = openIncidents().filter(escalated).map(i => i.id).join(',');
+  if (key !== S.renderedAlarm || escKey !== S.renderedEsc) render(false);
+  if (al && S.settings.sound && !S.alarmMuted && now() - S.lastBeep > 1400) {
+    S.lastBeep = now(); beep();
+    try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) { /* vibration not allowed */ }
+  }
+}
+let toastHide = 0;
+function toast(msg) {
+  els.toast.innerHTML = '<div class="toast">' + esc(msg) + '</div>';
+  clearTimeout(toastHide);
+  toastHide = setTimeout(() => { els.toast.innerHTML = ''; }, 3200);
+}
+
+// ---------- events ----------
+function onClick(e) {
+  const scan = e.target.closest('[data-scan]');
+  if (scan) { S.scanTarget = scan.dataset.scan; unlockAudio(); return; }
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const fn = ACTIONS[el.dataset.act];
+  if (fn) { e.preventDefault(); fn(el.dataset.id, el, e); }
+}
+function onInput(e) {
+  const el = e.target;
+  const key = el && el.dataset && el.dataset.draft;
+  if (!key) return;
+  S.drafts[key] = el.value;
+  const err = document.getElementById('err-' + key);
+  if (err) err.remove();
+}
+function onChange(e) {
+  const el = e.target;
+  if (el === els.qrFile) { handleScan(el.files && el.files[0]); return; }
+  const k = el.dataset && el.dataset.change;
+  if (!k) return;
+  if (k === 'lang' && LANGS.indexOf(el.value) >= 0) { S.lang = el.value; lsSet('tsunagu.lang', S.lang); render(true); }
+  else if (k === 'esc') { const v = Number(el.value); if (ESC_OPTIONS.indexOf(v) >= 0) { S.settings.escSec = v; lsSet('tsunagu.settings', S.settings); render(true); } }
+  else if (k === 'as-to') { if (person(el.value)) S.ui.assign.to = el.value; }
+  else if (k === 'as-machine') { S.ui.assign.machineId = el.value; }
+}
+function onKey(e) {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('label[for="qrFile"]')) { e.preventDefault(); S.scanTarget = e.target.dataset.scan || 'open'; els.qrFile.click(); return; }
+  if (e.key === 'Enter' && e.target.id && e.target.id.indexOf('ask-') === 0) { e.preventDefault(); askManual(e.target.id.slice(4)); return; }
+  if (e.key === 'Escape') {
+    if (S.ui.sos.open) { S.ui.sos = { open: false }; render(true); }
+  }
+}
+function flushDirty() {
+  if ((S.dirtyMain || S.dirtySheet) && !S.pointerDown && !typingIn(els.main) && !typingIn(els.sheet)) render(false);
+}
+function routeFromHash() {
+  let h = '';
+  try { h = decodeURIComponent((location.hash || '').slice(1)).toLowerCase(); } catch (e) { h = ''; }
+  if (MACHINE_IDS.has(h)) { S.route = h; S.ui.checkinFor = null; }
+  else if (!h) S.route = null;
+}
+
+// ---------- boot ----------
+function initCapabilities() {
+  const C = window.claude;
+  if (!C || typeof C.use !== 'function') {
+    S.mt = true; startLocal(); S.aiState = 'off';
+    const wd = webDictation(); if (wd) setupDictation(wd);
+    render(); return;
+  }
+  C.use('db').then(db => { if (db) startCloud(db); else startLocal(); }).catch(() => startLocal());
+  C.use('sample').then(fn => { S.ai = fn || null; S.aiState = fn ? 'ready' : 'off'; requestRender(); }).catch(() => { S.aiState = 'off'; requestRender(); });
+  C.use('tts').then(x => { S.ttsCap = x || null; requestRender(); }).catch(() => {});
+  C.use('dictation').then(d => { if (d) setupDictation(d); }).catch(() => {});
+  C.use('user').then(u => {
+    if (!u || typeof u.can !== 'function') return;
+    Promise.resolve(u.can('data.write')).then(ok => { if (ok === false) toLocalDemo(); }).catch(() => {});
+  }).catch(() => {});
+}
+function start(hot) {
+  ['hdr', 'banner', 'main', 'tabs', 'sheet', 'alarm', 'toast', 'qrFile'].forEach(id => { els[id] = document.getElementById(id); });
+  const savedMe = lsGet('tsunagu.me', null);
+  if (person(savedMe)) S.me = savedMe;
+  const savedLang = lsGet('tsunagu.lang', null);
+  S.lang = LANGS.indexOf(savedLang) >= 0 ? savedLang : (me() ? me().lang : 'th');
+  const st = lsGet('tsunagu.settings', null);
+  if (st && typeof st === 'object') {
+    if (typeof st.sound === 'boolean') S.settings.sound = st.sound;
+    if (ESC_OPTIONS.indexOf(Number(st.escSec)) >= 0) S.settings.escSec = Number(st.escSec);
+  }
+  if (hot && typeof hot === 'object') {
+    if (hot.drafts && typeof hot.drafts === 'object') S.drafts = Object.assign({}, hot.drafts);
+    if (['home', 'machines', 'alerts', 'team'].indexOf(hot.tab) >= 0) S.tab = hot.tab;
+  }
+  routeFromHash();
+  document.addEventListener('click', onClick);
+  document.addEventListener('input', onInput);
+  document.addEventListener('change', onChange);
+  document.addEventListener('keydown', onKey);
+  document.addEventListener('pointerdown', () => { S.pointerDown = true; unlockAudio(); }, { passive: true });
+  const up = () => setTimeout(() => { S.pointerDown = false; flushDirty(); }, 60);
+  document.addEventListener('pointerup', up, { passive: true });
+  document.addEventListener('pointercancel', up, { passive: true });
+  document.addEventListener('focusout', () => setTimeout(flushDirty, 250));
+  document.addEventListener('compositionend', () => setTimeout(flushDirty, 400));
+  window.addEventListener('hashchange', () => { routeFromHash(); render(true); });
+  window.addEventListener('storage', e => {
+    if (e.key === 'tsunagu.localdata' && S.mode === 'local') { loadLocal(); requestRender(); }
+  });
+  try { if (window.claude && window.claude.hot && typeof window.claude.hot.snapshot === 'function') window.claude.hot.snapshot(() => ({ tab: S.tab, drafts: S.drafts })); } catch (e) { /* no hot reload */ }
+  render(true);
+  setInterval(tick, 1000);
+  initCapabilities();
+}
+const hot = window.claude && window.claude.hot;
+if (hot && typeof hot.ready === 'function') hot.ready(start);
+else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
